@@ -1,4 +1,5 @@
 import { readDoctorRecords } from "@/lib/doctor-records";
+import { parseClinicalPageOptions } from "@/lib/request-body";
 import { NextRequest } from "next/server";
 import { getServerDatabase } from "@/lib/server-db";
 import {
@@ -6,13 +7,15 @@ import {
   AccessError,
   checkSameOrigin,
   privateJson,
+  readJsonBody,
   requireDoctor,
 } from "@/lib/doctor-auth";
 import { verifyQuestionnaireDraft } from "@/lib/patient-access";
 export async function GET(request: NextRequest) {
   try {
     const { doctor } = await requireDoctor(request);
-    const data = await readDoctorRecords(doctor.id, "confort");
+    const page = parseClinicalPageOptions(request.nextUrl.searchParams);
+    const data = await readDoctorRecords(doctor.id, "confort", null, page);
     return privateJson({ ok: true, data });
   } catch (error) {
     return accessFailure(error);
@@ -21,7 +24,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     checkSameOrigin(request);
-    const body = await request.json();
+    const body = await readJsonBody(request);
     if (body.consent !== true || !body.cuestionarioId)
       throw new AccessError(
         400,
@@ -29,13 +32,6 @@ export async function POST(request: NextRequest) {
       );
     await verifyQuestionnaireDraft(request, body.cuestionarioId);
     const db = getServerDatabase();
-    const existing = await db
-      .from("preferencias_confort")
-      .select("id")
-      .eq("cuestionario_id", body.cuestionarioId)
-      .limit(1)
-      .maybeSingle();
-    if (existing.error) throw existing.error;
     const payload = {
       cuestionario_id: body.cuestionarioId,
       ambiente_preferido:
@@ -47,13 +43,11 @@ export async function POST(request: NextRequest) {
       notas: typeof body.notes === "string" ? body.notes.slice(0, 500) : "",
       consent_datos: true,
     };
-    const query = existing.data
-      ? db
-          .from("preferencias_confort")
-          .update(payload)
-          .eq("id", existing.data.id)
-      : db.from("preferencias_confort").insert(payload);
-    const { data, error } = await query.select("id").single();
+    const { data, error } = await db
+      .from("preferencias_confort")
+      .upsert(payload, { onConflict: "cuestionario_id" })
+      .select("id")
+      .single();
     if (error) throw error;
     return privateJson({ ok: true, syncedToSupabase: true, data });
   } catch (error) {

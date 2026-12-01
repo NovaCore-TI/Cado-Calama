@@ -1,7 +1,7 @@
 import tseslint from "typescript-eslint";
 
-// Syntax/correctness checks for the existing TS/TSX codebase. Type checking is
-// separate (`npm run typecheck`); this does not claim an accessibility audit.
+// Static correctness & hygiene checks for the TS/TSX codebase.
+// Full type checking runs separately via `npm run typecheck`.
 export default [
   { ignores: ["node_modules/**", ".next/**", "audit/**", "public/**"] },
   {
@@ -14,6 +14,9 @@ export default [
         ecmaFeatures: { jsx: true },
       },
     },
+    plugins: {
+      "@typescript-eslint": tseslint.plugin,
+    },
     rules: {
       "constructor-super": "error",
       "no-dupe-args": "error",
@@ -23,6 +26,13 @@ export default [
       "no-unreachable": "error",
       "no-this-before-super": "error",
       "valid-typeof": "error",
+      "no-var": "error",
+      "prefer-const": "error",
+      "eqeqeq": ["error", "smart"],
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+      ],
     },
   },
 ];

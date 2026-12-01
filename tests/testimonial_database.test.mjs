@@ -16,7 +16,7 @@ test('testimonial SQL keeps images private and denies direct anonymous or authen
       create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
       insert into storage.buckets (id, name, public) values ('cado-testimonios', 'cado-testimonios', true);
     `);
-    const sql = fs.readFileSync('supabase/testimonials.sql', 'utf8');
+    const sql = fs.readFileSync('supabase/migrations/20261104231105_create_cado_testimonials.sql', 'utf8');
     await db.exec(sql);
     await db.exec(sql);
     const bucket = (await db.query("select public, file_size_limit from storage.buckets where id = 'cado-testimonios'")).rows[0];

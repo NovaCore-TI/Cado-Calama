@@ -49,7 +49,7 @@ export function ConfortLiveCard({
       <div className="flex items-center justify-between border-b border-[#E2E7E7] pb-4">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#A14B92] text-white shadow-[0_6px_16px_rgba(161,75,146,.3)]">
-            <Hand className="h-5 w-5 animate-pulse" />
+            <Hand className="h-5 w-5 animate-pulse motion-reduce:animate-none" />
           </span>
           <div>
             <h3 className="font-title text-xl font-semibold text-[#513D49]">
@@ -139,7 +139,11 @@ export function ConfortLiveCard({
                 <strong className="block text-sm font-semibold text-[#513D49]">
                   Ambiente sonoro:{' '}
                   <span className="text-[#A14B92]">
-                    {soundPreference === 'silencio' ? 'Silencio y calma total' : 'Música suave relajante'}
+                    {soundPreference === 'silencio'
+                      ? 'Silencio y calma total'
+                      : soundPreference === 'explicacion_paso_a_paso'
+                        ? 'Explicación paso a paso'
+                        : 'Música suave relajante'}
                   </span>
                 </strong>
                 <p className="mt-1 text-xs leading-5 text-[#665D66]">

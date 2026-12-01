@@ -3,12 +3,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { accessFailure, AccessError, requireDoctor } from "@/lib/doctor-auth";
 import { findGuide, renderGuide, guideFileName } from "@/lib/guides";
 import { getServerDatabase } from "@/lib/server-db";
+import { enforcePublicRateLimit } from "@/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
     const admin = params.get("admin") === "1";
     if (admin) await requireDoctor(request);
+    else await enforcePublicRateLimit(request, "recursos_download", 30, 300);
     const guide = await findGuide(params.get("id") || "", admin);
     const pdf = await renderGuide(guide);
     const preview = params.get("preview") === "1";

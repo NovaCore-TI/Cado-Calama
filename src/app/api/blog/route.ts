@@ -6,8 +6,12 @@ import {
   accessFailure,
   AccessError,
   privateJson,
+  readJsonBody,
   requireDoctor,
 } from "@/lib/doctor-auth";
+
+const PUBLIC_BLOG_FIELDS =
+  "id,titulo,slug,categoria,resumen,cuerpo,autor_nombre,tiempo_lectura,publicado,published_at";
 function article(body: Record<string, unknown>) {
   const title = body.titulo,
     content = body.cuerpo;
@@ -56,7 +60,7 @@ export async function GET(request: NextRequest) {
     const db = admin ? getServerDatabase() : supabase;
     let query = db
       .from("articulos_blog")
-      .select("*")
+      .select(admin ? "*" : PUBLIC_BLOG_FIELDS)
       .order(admin ? "created_at" : "published_at", { ascending: false })
       .order("id", { ascending: false });
     if (!admin) query = query.eq("publicado", true);
@@ -64,7 +68,6 @@ export async function GET(request: NextRequest) {
     const slug = request.nextUrl.searchParams.get("slug");
     if (slug) query = query.eq("slug", slug);
     const { data, error } = await query;
-    if (error?.code === "23505") throw new AccessError(409, "La URL del artículo ya está en uso. Elige otra.");
     if (error) throw error;
     return privateJson({
       ok: true,
@@ -80,7 +83,7 @@ export async function POST(request: NextRequest) {
     const { doctor } = await requireDoctor(request);
     const offlineOwner = request.headers.get("x-cado-offline-owner");
     if (offlineOwner && offlineOwner !== doctor.id) throw new AccessError(403, "La sesión pertenece a otra cuenta.");
-    const payload = article(await request.json());
+    const payload = article(await readJsonBody(request));
     if (offlineOwner && payload.publicado) throw new AccessError(400, "Solo se pueden sincronizar borradores.");
     const { data, error } = await getServerDatabase()
       .from("articulos_blog")
@@ -99,7 +102,7 @@ export async function PATCH(request: NextRequest) {
     const { doctor } = await requireDoctor(request);
     const offlineOwner = request.headers.get("x-cado-offline-owner");
     if (offlineOwner && offlineOwner !== doctor.id) throw new AccessError(403, "La sesión pertenece a otra cuenta.");
-    const body = await request.json();
+    const body = await readJsonBody(request);
     if (typeof body.id !== "string")
       throw new AccessError(400, "Artículo inválido.");
     const payload = article(body);
@@ -122,7 +125,7 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const { doctor } = await requireDoctor(request);
-    const { id } = await request.json();
+    const { id } = await readJsonBody<{ id?: unknown }>(request);
     if (typeof id !== "string")
       throw new AccessError(400, "Artículo inválido.");
     const { data, error } = await getServerDatabase()
@@ -132,7 +135,6 @@ export async function DELETE(request: NextRequest) {
       .eq("autor_id", doctor.id)
       .select("id")
       .maybeSingle();
-    if (error?.code === "23505") throw new AccessError(409, "La URL del artículo ya está en uso. Elige otra.");
     if (error) throw error;
     if (!data) throw new AccessError(404, "Artículo no disponible.");
     return privateJson({ ok: true });

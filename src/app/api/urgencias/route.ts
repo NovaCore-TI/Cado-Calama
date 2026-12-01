@@ -1,17 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerDatabase } from '@/lib/server-db';
-import { accessFailure, AccessError, checkSameOrigin } from '@/lib/doctor-auth';
+import { accessFailure, AccessError, checkSameOrigin, readJsonBody } from '@/lib/doctor-auth';
+import { CLINIC, whatsappUrl } from '@/lib/clinic';
+import { enforcePublicRateLimit } from '@/lib/rate-limit';
 
 // Backend de Urgencias Dentales, canales prioritarios y registro de derivación urgente
 export async function GET() {
+  const primary = CLINIC.phones[0];
   return NextResponse.json({
     ok: true,
     canalesPrioritarios: {
-      telefonoDirecto: '+56944657815',
-      telHref: 'tel:+56944657815',
-      whatsappPrioritario:
-        'https://wa.me/56944657815?text=Hola%20Dr.%20Beiza,%20tengo%20una%20urgencia%20dental%20en%20Calama%20y%20necesito%20consultar%20disponibilidad.',
-      direccionClinica: 'Vivar #1580, Oficina 203, Edificio Espacio Parque, Calama',
+      telefonoDirecto: `+${primary.number}`,
+      telHref: `tel:+${primary.number}`,
+      whatsappPrioritario: whatsappUrl(
+        'Hola Dr. Beiza, tengo una urgencia dental en Calama y necesito consultar disponibilidad.',
+        primary.number,
+      ),
+      direccionClinica: CLINIC.address,
     },
     protocoloTriaje: [
       {
@@ -31,8 +36,9 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     checkSameOrigin(request);
-    const body = await request.json();
-    if (!["whatsapp", "telefono"].includes(body.canal)) throw new AccessError(400, "Canal inválido.");
+    const body = await readJsonBody<{ canal?: unknown }>(request);
+    if (typeof body.canal !== 'string' || !["whatsapp", "telefono"].includes(body.canal)) throw new AccessError(400, "Canal inválido.");
+    await enforcePublicRateLimit(request, "urgencias", 20, 600);
     const { error } = await getServerDatabase().from("logs_auditoria").insert({
       accion: "CONTACTO_URGENCIA_" + body.canal.toUpperCase(), entidad: "urgencias",
       detalle: "Solicitud de apertura del canal; no acredita contacto ni atención.",

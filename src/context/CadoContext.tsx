@@ -121,7 +121,7 @@ export interface CadoContextType {
     id: string,
     newDate: string,
     newTime: string,
-  ) => boolean;
+  ) => Promise<boolean>;
 
   // Questionnaire & Comfort Profile
   activeComfortProfile: ComfortProfile;
@@ -222,7 +222,13 @@ async function api(url: string, init?: RequestInit) {
     throw new Error(result.error || "No se pudo completar la operación.");
   return result;
 }
-export function CadoProvider({ children }: { children: React.ReactNode }) {
+export function CadoProvider({
+  children,
+  pathname,
+}: {
+  children: React.ReactNode;
+  pathname?: string;
+}) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [appointmentsError, setAppointmentsError] = useState("");
   const [appointmentsLoading, setAppointmentsLoading] = useState(false);
@@ -442,7 +448,7 @@ export function CadoProvider({ children }: { children: React.ReactNode }) {
   }, [clearPrivate, refreshAvailability]);
   const publicRealtime = useLiveUpdates({ resources: ['availability', 'blog'], pollMs: 15_000 }, async (resource, reason) => {
     if (reason === 'change') setLastRealtimeEvent(new Date().toISOString());
-    if (resource === 'availability' || (reason === 'poll' && authorized.current)) await refreshAvailability();
+    if (resource === 'availability' || reason === 'poll') await refreshAvailability();
     else await refreshSupabaseData();
   });
   const privateRealtime = useLiveUpdates({
@@ -472,7 +478,7 @@ export function CadoProvider({ children }: { children: React.ReactNode }) {
     } catch {}
     let active = true;
     const path =
-      typeof window !== "undefined" ? window.location.pathname : "";
+      pathname ?? (typeof window !== "undefined" ? window.location.pathname : "");
     if (path === "/admin/login") {
       return () => {
         active = false;
@@ -501,7 +507,7 @@ export function CadoProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [refreshSupabaseData, acceptDoctor]);
+  }, [pathname, refreshSupabaseData, acceptDoctor]);
   const logoutDoctor = useCallback(async () => {
     clearPrivate();
     await Promise.allSettled([
@@ -546,6 +552,7 @@ export function CadoProvider({ children }: { children: React.ReactNode }) {
         30 * 60 * 1000,
       );
       if (Date.now() - lastRenewal > 60_000) {
+        if (typeof navigator !== "undefined" && !navigator.onLine) return;
         lastRenewal = Date.now();
         void authClient()
           .then((client) => client.auth.getSession())
@@ -555,19 +562,27 @@ export function CadoProvider({ children }: { children: React.ReactNode }) {
               method: "POST",
               headers: { Authorization: "Bearer " + data.session.access_token },
             });
-            if (!result.ok) await logoutDoctor();
+            if (result.status === 401 || result.status === 403) {
+              await logoutDoctor();
+            }
           })
           .catch(() => {
-            void logoutDoctor();
+            // Network/offline error: keep local offline work intact until connection returns.
           });
       }
     };
     reset();
     const events = ["mousemove", "keydown", "scroll", "touchstart", "click"];
+    const onOnline = () => {
+      lastRenewal = 0;
+      reset();
+    };
     events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
+    window.addEventListener("online", onOnline);
     return () => {
       clearTimeout(timer);
       events.forEach((e) => window.removeEventListener(e, reset));
+      window.removeEventListener("online", onOnline);
     };
   }, [isDoctorLoggedIn, logoutDoctor]);
   const loginDoctor: CadoContextType["loginDoctor"] = async (email, pass) => {
@@ -692,7 +707,7 @@ export function CadoProvider({ children }: { children: React.ReactNode }) {
     id,
     date,
     time,
-  ) => {
+  ) =>
     mutate(async () => {
       await api("/api/orientaciones", {
         method: "PATCH",
@@ -705,8 +720,6 @@ export function CadoProvider({ children }: { children: React.ReactNode }) {
         }),
       });
     });
-    return false;
-  };
   const toggleSlotAvailability = (slot: string) =>
     mutate(async () => {
       const [fecha, horaInicio] = slot.split("|");

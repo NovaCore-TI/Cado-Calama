@@ -42,13 +42,25 @@ export function useLiveUpdates(options: LiveOptions, onRefresh: (resource: LiveR
       if (running) { pending = true; return; }
       if (!debounce) debounce = setTimeout(() => void flush(), 120);
     };
+    let isConnected = false;
+    let lastPoll = Date.now();
     const unsubscribe = liveBroker.subscribe({ scope, doctorId, authUserId, resources: resourcesKey.split(',') as LiveResource[] }, {
       resources: new Set(resourcesKey.split(',') as LiveResource[]),
       change: refresh,
-      status: value => { if (active) setConnected(value); },
+      status: value => {
+        isConnected = value;
+        if (active) setConnected(value);
+      },
     });
     const resume = () => { if (document.visibilityState !== 'hidden') refresh(null, 'resume'); };
-    const timer = setInterval(() => { if (document.visibilityState !== 'hidden') refresh(null, 'poll'); }, pollMs);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      const targetMs = isConnected ? Math.max(pollMs, 300_000) : pollMs;
+      if (now - lastPoll < targetMs) return;
+      lastPoll = now;
+      refresh(null, 'poll');
+    }, pollMs);
     window.addEventListener('focus', resume);
     window.addEventListener('online', resume);
     document.addEventListener('visibilitychange', resume);

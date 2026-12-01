@@ -105,17 +105,13 @@ export default async function RootLayout({
     <html lang="es" data-scroll-behavior="smooth">
       <head>
         <link rel="preload" href="/fonts/montserrat-normal-100-900.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <link rel="icon" href="/favicon.ico" sizes="any" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-        <link rel="icon" type="image/png" sizes="192x192" href="/icon.png" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/apple-icon.png" />
         <script
           type="application/ld+json"
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: serializeStructuredData(jsonLd) }}
         />
       </head>
-      <body className="min-h-screen flex flex-col bg-cado-light text-cado-text antialiased selection:bg-cado-purple/20 selection:text-cado-dark">
+      <body className="min-h-screen flex flex-col bg-cado-silver-light text-cado-text antialiased selection:bg-cado-purple/20 selection:text-cado-dark">
         <a 
           href="#main-content" 
           className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-xl focus:bg-[#A14B92] focus:px-4 focus:py-2.5 focus:text-white focus:text-xs focus:font-semibold focus:shadow-xl focus:outline-none"

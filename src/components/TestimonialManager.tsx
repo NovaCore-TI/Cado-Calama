@@ -6,6 +6,7 @@ import { CLINIC } from '@/lib/clinic';
 import { MAX_TESTIMONIAL_BYTES, type Testimonial } from '@/lib/testimonials';
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 import { useCado } from '@/context/CadoContext';
+import { Modal } from './Modal';
 
 export default function TestimonialManager() {
   const { doctorUser } = useCado();
@@ -13,6 +14,7 @@ export default function TestimonialManager() {
   const [message, setMessage] = useState('Cargando testimonios…');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<Testimonial | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const loadSequence = useRef(0);
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -53,7 +55,7 @@ export default function TestimonialManager() {
     finally { setBusy(false); }
   }
   async function mutate(item: Testimonial, remove = false) {
-    if (remove && !window.confirm(`¿Eliminar el testimonio «${item.titulo}»?`)) return;
+    setPendingDelete(null);
     setBusy(true);
     try {
       const response = await fetch('/api/testimonios', { method: remove ? 'DELETE' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, publicado: !item.publicado }) });
@@ -82,7 +84,19 @@ export default function TestimonialManager() {
       </fieldset>
     </form>
     <p role="status" aria-live="polite" className="text-sm leading-7">{message}</p>
-    <div className="grid items-start gap-6 lg:grid-cols-2">{items.map(item => <article key={item.id} className="material-card rounded-3xl p-6"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{item.titulo}</h2><span className="rounded-full bg-[#F8EFF6] px-3 py-1 text-xs font-semibold">{item.publicado ? 'Publicado' : 'Borrador'}</span></div><Image src={`/api/testimonios/${item.id}/imagen?admin=1`} alt={item.texto_alternativo} width={800} height={600} unoptimized className="h-auto max-h-96 w-full rounded-xl object-contain" /><p className="mt-4 whitespace-pre-wrap text-xs leading-6">{item.texto_alternativo}</p><div className="mt-5 flex flex-wrap gap-3"><button type="button" disabled={busy} onClick={() => void mutate(item)} className="btn-cado-primary rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-50">{item.publicado ? 'Retirar de la portada' : 'Publicar en la portada'}</button><button type="button" disabled={busy} onClick={() => void mutate(item, true)} className="btn-cado-secondary rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-50">Eliminar</button><a href={item.source_url} target="_blank" rel="noopener noreferrer" className="px-2 py-2.5 text-xs font-semibold text-[#8A3D7D] underline">Ver fuente en Google</a></div></article>)}</div>
+    <div className="grid items-start gap-6 lg:grid-cols-2">{items.map(item => <article key={item.id} className="material-card rounded-3xl p-6"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{item.titulo}</h2><span className="rounded-full bg-[#F8EFF6] px-3 py-1 text-xs font-semibold">{item.publicado ? 'Publicado' : 'Borrador'}</span></div><Image src={`/api/testimonios/${item.id}/imagen?admin=1`} alt={item.texto_alternativo} width={800} height={600} unoptimized className="h-auto max-h-96 w-full rounded-xl object-contain" /><p className="mt-4 whitespace-pre-wrap text-xs leading-6">{item.texto_alternativo}</p><div className="mt-5 flex flex-wrap gap-3"><button type="button" disabled={busy} onClick={() => void mutate(item)} className="btn-cado-primary rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-50">{item.publicado ? 'Retirar de la portada' : 'Publicar en la portada'}</button><button type="button" disabled={busy} onClick={() => setPendingDelete(item)} className="btn-cado-secondary rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-50">Eliminar</button><a href={item.source_url} target="_blank" rel="noopener noreferrer" className="px-2 py-2.5 text-xs font-semibold text-[#8A3D7D] underline">Ver fuente en Google</a></div></article>)}</div>
+    {pendingDelete && (
+      <Modal labelledBy="testimonial-delete-title" onClose={() => setPendingDelete(null)}>
+        <section className="w-full max-w-md space-y-5 rounded-3xl bg-white p-6">
+          <h2 id="testimonial-delete-title" className="font-title text-2xl font-semibold">Eliminar testimonio</h2>
+          <p className="text-sm leading-6 text-[#665D66]">¿Eliminar el testimonio «{pendingDelete.titulo}» y su imagen privada? Esta acción no se puede deshacer.</p>
+          <div className="flex justify-end gap-3">
+            <button type="button" onClick={() => setPendingDelete(null)} className="btn-cado-secondary rounded-xl px-4 py-2 text-xs font-semibold">Cancelar</button>
+            <button type="button" disabled={busy} onClick={() => void mutate(pendingDelete, true)} className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60">Eliminar</button>
+          </div>
+        </section>
+      </Modal>
+    )}
     {!items.length && !message && <p className="text-sm">Aún no has agregado testimonios. La portada ofrece acceso directo a las reseñas de Google mientras incorporas las imágenes.</p>}
   </div>;
 }

@@ -3,6 +3,7 @@ import {
   accessFailure,
   AccessError,
   privateJson,
+  readJsonBody,
   requireDoctor,
 } from "@/lib/doctor-auth";
 import {
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const { doctor } = await requireDoctor(request);
-    const body = await request.json();
+    const body = await readJsonBody<{ action?: unknown; doctorId?: unknown }>(request);
     if (
       body.action !== "desconectar" ||
       (body.doctorId && body.doctorId !== doctor.id)

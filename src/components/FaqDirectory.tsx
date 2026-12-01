@@ -3,6 +3,7 @@
 import { useState, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import type { FaqItem } from '@/lib/faqs';
+import { CLINIC, whatsappUrl } from '@/lib/clinic';
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 import {
   Search,
@@ -73,7 +74,7 @@ export function FaqDirectory({ items }: { items: FaqItem[] }) {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Busca por palabra clave (ej: dolor, fobia, RUT, turnos, Dentalink, Meet)..."
-            className="w-full p-3.5 pl-12 pr-10 rounded-2xl border border-[#B3BFBF] text-xs sm:text-sm focus:border-[#A14B92] focus:outline-none shadow-2xs text-[#513D49] bg-white"
+            className="w-full p-3.5 pl-12 pr-10 rounded-2xl border border-[#B3BFBF] text-xs sm:text-sm focus:border-[#A14B92] focus:outline-none shadow-sm text-[#513D49] bg-white"
           />
           {searchTerm && (
             <button
@@ -121,13 +122,13 @@ export function FaqDirectory({ items }: { items: FaqItem[] }) {
               No encontramos preguntas que coincidan con <strong>«{searchTerm}»</strong>.
             </p>
             <a
-              href="https://wa.me/56944657815?text=Hola%20Dr.%20Beiza,%20tengo%20una%20pregunta%20espec%C3%ADfica%20sobre..."
+              href={whatsappUrl('Hola Dr. Beiza, tengo una pregunta específica sobre...')}
               target="_blank"
               rel="noopener noreferrer"
               className="material-button bg-emerald-800 text-xs font-bold text-white hover:bg-emerald-900"
             >
               <MessageCircle className="w-4 h-4" />
-              <span>Preguntarle directamente al Dr. Beiza por WhatsApp (+56 9 4465 7815)</span>
+              <span>Preguntarle directamente al Dr. Beiza por WhatsApp ({CLINIC.phones[0].display})</span>
             </a>
           </div>
         ) : (
@@ -171,16 +172,16 @@ export function FaqDirectory({ items }: { items: FaqItem[] }) {
           <span className="font-script text-xl text-[#E2E7E7] block">
             Atención Personalizada en Calama
           </span>
-          <h3 className="font-title font-bold text-xl sm:text-2xl text-white">
+          <h2 className="font-title font-bold text-xl sm:text-2xl text-white">
             ¿Tienes alguna consulta especial que no aparece aquí?
-          </h3>
+          </h2>
           <p className="text-xs text-gray-300 max-w-md font-sans">
             El Dr. Javier Beiza responde personalmente dudas previas para que asistas con total tranquilidad.
           </p>
         </div>
 
         <a
-          href="https://wa.me/56944657815?text=Hola%20Dr.%20Beiza,%20estuve%20revisando%20las%20preguntas%20frecuentes%20y%20tengo%20una%20duda%20sobre..."
+          href={whatsappUrl('Hola Dr. Beiza, estuve revisando las preguntas frecuentes y tengo una duda sobre...')}
           target="_blank"
           rel="noopener noreferrer"
           className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-2 shrink-0 shadow-sm transition-colors font-sans"

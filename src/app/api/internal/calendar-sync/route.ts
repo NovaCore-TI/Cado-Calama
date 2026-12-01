@@ -29,9 +29,18 @@ async function synchronize(request: NextRequest, cronOnly = false) {
       (data || []).map((row) => synchronizeAppointment(row.id)),
     );
     const failed = results.filter((r) => r.status === "rejected").length;
-    const count = (status: "synced" | "pending" | "skipped") => results.filter(
+    const count = (status: "synced" | "pending" | "skipped" | "exhausted") => results.filter(
       (r) => r.status === "fulfilled" && r.value.status === status,
     ).length;
+    const exhausted = count("exhausted");
+    if (scheduler) {
+      try {
+        const db = getServerDatabase();
+        if (typeof db.rpc === "function") await db.rpc("cleanup_abandoned_drafts");
+      } catch {
+        // Non-blocking maintenance task; never fail calendar retry.
+      }
+    }
     return privateJson({
       ok: failed === 0,
       attempted: results.length,
@@ -39,6 +48,7 @@ async function synchronize(request: NextRequest, cronOnly = false) {
       pending: count("pending"),
       skipped: count("skipped"),
       failed,
+      ...(exhausted ? { exhausted } : {}),
     }, failed ? 503 : 200);
   } catch (error) {
     return accessFailure(error);

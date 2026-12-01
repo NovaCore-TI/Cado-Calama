@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { articlePlainText } from "@/lib/article-content";
 import type { BlogPost } from '@/context/CadoContext';
@@ -9,10 +9,7 @@ import {
   BookOpen,
   Search,
   Clock,
-  User,
   ArrowRight,
-  HeartHandshake,
-  Sparkles
 } from 'lucide-react';
 
 const publicationDateFormat = new Intl.DateTimeFormat('es-CL', {
@@ -59,11 +56,6 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
     }
   }, []);
   useLiveUpdates({ resources: ['blog'] }, () => load());
-  useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
   const [searchQuery, setSearchQuery] = useState('');
   const categories = ['Todos', 'Miedo Dental', 'Cuidados', 'Bruxismo', 'Urgencias'];

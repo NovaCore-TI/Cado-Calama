@@ -10,8 +10,22 @@ export function safeArticleLink(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 2000 || /[\u0000-\u0020]/.test(value)) return;
   try { const url = new URL(value); if (["https:", "http:", "mailto:"].includes(url.protocol)) return url.href; } catch {}
 }
+function tryParseTiptapDoc(value: string): unknown | null {
+  const trimmed = value.trimStart();
+  if (!trimmed.startsWith("{")) return null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && (parsed as { type?: unknown }).type === "doc") {
+      return parsed;
+    }
+  } catch {
+    if (trimmed.startsWith('{"type":"doc"')) throw Error("Contenido JSON inválido.");
+  }
+  return null;
+}
 export function parseArticleContent(value: string): ArticleNode {
-  if (!value.startsWith('{"type":"doc"')) {
+  const rawDoc = tryParseTiptapDoc(value);
+  if (!rawDoc) {
     return { type: "doc", content: value.split(/\n\s*\n/).map(text => ({ type: "paragraph", content: text ? [{ type: "text", text }] : [] })) };
   }
   let count = 0;
@@ -23,12 +37,22 @@ export function parseArticleContent(value: string): ArticleNode {
     if (input.type === "text") {
       if (typeof input.text !== "string") throw Error("Texto inválido.");
       result.text = input.text;
-      result.marks = (input.marks || []).filter(mark => ["bold", "italic", "strike", "underline", "link"].includes(mark.type)).map(mark => {
-        if (mark.type !== "link") return { type: mark.type };
-        const href = safeArticleLink(mark.attrs?.href);
-        if (!href) throw Error("El enlace debe usar https, http o mailto.");
-        return { type: "link", attrs: { href } };
-      });
+      const seenMarks = new Set<string>();
+      const rawMarks = Array.isArray(input.marks) ? input.marks : [];
+      result.marks = [];
+      for (const mark of rawMarks) {
+        if (!mark || typeof mark !== "object" || typeof mark.type !== "string") continue;
+        if (!["bold", "italic", "strike", "underline", "link"].includes(mark.type)) continue;
+        if (seenMarks.has(mark.type) || result.marks.length >= 5) continue;
+        seenMarks.add(mark.type);
+        if (mark.type !== "link") {
+          result.marks.push({ type: mark.type });
+        } else {
+          const href = safeArticleLink(mark.attrs?.href);
+          if (!href) throw Error("El enlace debe usar https, http o mailto.");
+          result.marks.push({ type: "link", attrs: { href } });
+        }
+      }
     }
     if (input.type === "heading") result.attrs = { level: input.attrs?.level === 3 ? 3 : 2 };
     if (input.type === "orderedList") result.attrs = { start: Math.max(1, Math.min(999, Number(input.attrs?.start) || 1)) };
@@ -38,7 +62,7 @@ export function parseArticleContent(value: string): ArticleNode {
     }
     return result;
   };
-  return clean(JSON.parse(value));
+  return clean(rawDoc);
 }
 export function articlePlainText(value: string): string {
   const walk = (node: ArticleNode): string => node.text || (node.content || []).map(walk).join(node.type === "doc" ? "\n\n" : " ");
@@ -46,6 +70,7 @@ export function articlePlainText(value: string): string {
 }
 export function normalizeArticleContent(value: string): string {
   if (value.length > 100000) throw Error("El contenido es demasiado largo.");
+  const isDoc = tryParseTiptapDoc(value) !== null;
   const parsed = parseArticleContent(value);
-  return value.startsWith('{"type":"doc"') ? JSON.stringify(parsed) : value.trim();
+  return isDoc ? JSON.stringify(parsed) : value.trim();
 }

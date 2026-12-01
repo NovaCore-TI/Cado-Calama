@@ -44,7 +44,7 @@ export function Modal({ children, labelledBy, onClose, className = "" }: {
         }
       }}
       onCancel={(event) => { event.preventDefault(); close.current(); }}>
-      <div className={`flex min-h-full items-center justify-center bg-black/60 p-4 backdrop-blur-xs ${className}`}
+      <div className={`flex min-h-full items-center justify-center bg-black/60 p-4 backdrop-blur-sm ${className}`}
         onClick={(event) => { if (event.target === event.currentTarget) close.current(); }}>
         {children}
       </div>

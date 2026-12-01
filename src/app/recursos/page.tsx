@@ -1,8 +1,24 @@
 import Link from 'next/link';
 import { ArrowRight, BookOpen, Sparkles } from 'lucide-react';
-import { GuideLibrary } from '@/components/GuideLibrary';
+import { GuideLibrary, type GuideItem } from '@/components/GuideLibrary';
+import { guideFileName, readGuides, renderGuide } from '@/lib/guides';
 
-export default function RecursosPage() {
+async function loadInitialGuides(): Promise<GuideItem[] | undefined> {
+  try {
+    const guides = await readGuides(false);
+    return await Promise.all(
+      guides.map(async guide => {
+        const pdf = await renderGuide(guide);
+        return { ...guide, fileName: guideFileName(guide), pages: pdf.pages, bytes: pdf.bytes.length };
+      }),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+export default async function RecursosPage() {
+  const initialGuides = await loadInitialGuides();
   return (
     <div className="min-h-[70vh] bg-[#F6F8F8] px-6 py-16 text-[#513D49] sm:py-24">
       <div className="mx-auto max-w-6xl">
@@ -19,7 +35,7 @@ export default function RecursosPage() {
           </p>
         </div>
 
-        <div className="mt-12"><GuideLibrary /></div>
+        <div className="mt-12"><GuideLibrary initialGuides={initialGuides} /></div>
 
         <div className="material-card-tonal mt-12 flex flex-col items-start justify-between gap-5 rounded-3xl p-7 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
@@ -27,7 +43,7 @@ export default function RecursosPage() {
             <div>
               <h2 className="font-semibold">¿Buscas orientación personalizada ahora?</h2>
               <p className="mt-1 text-sm leading-6 text-[#665D66]">
-                Puedes consultar nuestras preguntas frecuentes interactivas o completar el Encuesta TES.
+                Puedes consultar nuestras preguntas frecuentes interactivas o completar la Encuesta TES.
               </p>
             </div>
           </div>

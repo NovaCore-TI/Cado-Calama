@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CLINIC, whatsappUrl } from '@/lib/clinic';
 import {
   ArrowRight,
   Calendar,
@@ -6,7 +7,6 @@ import {
   Home,
   MessageCircle,
   PhoneCall,
-  Search,
 } from 'lucide-react';
 
 export default function NotFound() {
@@ -73,7 +73,7 @@ export default function NotFound() {
           </Link>
 
           <a
-            href="https://wa.me/56944657815?text=Hola%20Dr.%20Javier%20Beiza,%20estaba%20navegando%20por%20la%20web%20y%20necesito%20ayuda"
+            href={whatsappUrl('Hola Dr. Javier Beiza, estaba navegando por la web y necesito ayuda')}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-3.5 rounded-2xl border border-[#E2E7E7] bg-white p-4 transition hover:border-[#A14B92] hover:shadow-sm"
@@ -83,7 +83,7 @@ export default function NotFound() {
             </span>
             <div>
               <strong className="block text-sm font-semibold text-[#513D49]">WhatsApp Directo</strong>
-              <span className="text-xs text-[#766C75]">+56 9 4465 7815</span>
+              <span className="text-xs text-[#766C75]">{CLINIC.phones[0].display}</span>
             </div>
           </a>
         </div>

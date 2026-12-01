@@ -12,9 +12,28 @@ export function appointmentDateLabel(date: string) {
   });
 }
 
-export function RescheduleCalendar({ slots, value, onChange, disabled = false, loading = false, onRefresh }: {
-  slots: RescheduleSlot[]; value: string; onChange: (value: string) => void;
-  disabled?: boolean; loading?: boolean; onRefresh: () => void;
+export function RescheduleCalendar({
+  slots,
+  value,
+  onChange,
+  disabled = false,
+  loading = false,
+  onRefresh,
+  title = "Elige tu nuevo horario",
+  emptyDetail = "Tu reserva actual se mantiene. Puedes volver a consultar más adelante.",
+  selectedTitle = "Nuevo horario seleccionado",
+  footerNote = "Tu cita actual se conserva hasta confirmar el cambio.",
+}: {
+  slots: RescheduleSlot[];
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  loading?: boolean;
+  onRefresh: () => void;
+  title?: string;
+  emptyDetail?: string;
+  selectedTitle?: string;
+  footerNote?: string;
 }) {
   const headingId = useId();
   const dates = [...new Set(slots.map(slot => slot.fecha))].sort();
@@ -42,7 +61,7 @@ export function RescheduleCalendar({ slots, value, onChange, disabled = false, l
   return <section aria-labelledby={headingId} aria-busy={loading} className="min-w-0 rounded-3xl border border-[#E2D6E1] bg-white p-4 sm:p-6">
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h3 id={headingId} className="flex items-center gap-2 text-base font-semibold"><CalendarDays size={19} aria-hidden="true" />Elige tu nuevo horario</h3>
+        <h3 id={headingId} className="flex items-center gap-2 text-base font-semibold"><CalendarDays size={19} aria-hidden="true" />{title}</h3>
         <p className="mt-1 text-sm text-[#766C75]">Primero selecciona un día y luego una hora.</p>
       </div>
       <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F8F8] px-3 py-1.5 text-xs font-semibold"><Clock3 size={14} aria-hidden="true" />Hora de Chile · 15 min</span>
@@ -50,7 +69,7 @@ export function RescheduleCalendar({ slots, value, onChange, disabled = false, l
     {loading && <p role="status" className="mb-4 rounded-xl bg-[#F8EFF6] p-3 text-sm">Buscando horarios disponibles…</p>}
     {!loading && !dates.length ? <div className="rounded-2xl bg-[#F6F8F8] p-5 text-sm">
       <p className="font-semibold">No hay horarios disponibles por ahora.</p>
-      <p className="mt-2 leading-6 text-[#766C75]">Tu reserva actual se mantiene. Puedes volver a consultar más adelante.</p>
+      <p className="mt-2 leading-6 text-[#766C75]">{emptyDetail}</p>
       <button type="button" disabled={disabled} onClick={onRefresh} className="btn-cado-secondary mt-4 min-h-11 rounded-xl px-4 py-2 text-sm">Volver a consultar</button>
     </div> : dates.length > 0 && <div className="grid min-w-0 gap-6 md:grid-cols-[1.1fr_1fr]">
       <div className="min-w-0">
@@ -89,8 +108,8 @@ export function RescheduleCalendar({ slots, value, onChange, disabled = false, l
         </div>
         <div role="status" aria-live="polite" className="mt-5 rounded-2xl bg-[#F6F8F8] p-4 text-sm leading-6">
           <div key={selected?.slotKey || "no-selection"} className="cado-flow-enter">
-          {selected ? <><p className="font-semibold">Nuevo horario seleccionado</p><p className="mt-1 capitalize">{appointmentDateLabel(selected.fecha)}</p><p className="font-semibold text-[#8A3D7D]">{selected.hora.slice(0, 5)} hrs · Hora de Chile</p></> : <p>Selecciona una hora para continuar.</p>}
-          <p className="mt-2 text-xs text-[#766C75]">Tu cita actual se conserva hasta confirmar el cambio.</p>
+          {selected ? <><p className="font-semibold">{selectedTitle}</p><p className="mt-1 capitalize">{appointmentDateLabel(selected.fecha)}</p><p className="font-semibold text-[#8A3D7D]">{selected.hora.slice(0, 5)} hrs · Hora de Chile</p></> : <p>Selecciona una hora para continuar.</p>}
+          {footerNote && <p className="mt-2 text-xs text-[#766C75]">{footerNote}</p>}
           </div>
         </div>
       </div>

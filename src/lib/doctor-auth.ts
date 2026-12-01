@@ -9,6 +9,7 @@ export class AccessError extends Error {
   constructor(
     public status: number,
     message: string,
+    public retryAfter?: number,
   ) {
     super(message);
   }
@@ -16,11 +17,39 @@ export class AccessError extends Error {
 function sessionKey() {
   const key =
     process.env.CADO_SESSION_SECRET ||
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY;
+    (process.env.NODE_ENV === "production"
+      ? undefined
+      : process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
   if (!key || key.length < 32)
     throw new AccessError(503, "La sesión del servidor no está configurada.");
   return key;
+}
+export function isSecureRequest(request: NextRequest): boolean {
+  const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (forwarded === "https") return true;
+  if (forwarded === "http") return false;
+  try {
+    if (new URL(request.url).protocol === "https:") return true;
+  } catch {}
+  try {
+    if (process.env.NEXT_PUBLIC_APP_URL) {
+      return new URL(process.env.NEXT_PUBLIC_APP_URL).protocol === "https:";
+    }
+  } catch {}
+  return false;
+}
+export async function readJsonBody<T = Record<string, unknown>>(
+  request: NextRequest,
+): Promise<T> {
+  let parsed: unknown;
+  try {
+    parsed = await request.json();
+  } catch {
+    throw new AccessError(400, "La solicitud no tiene un formato JSON válido.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    throw new AccessError(400, "La solicitud debe ser un objeto JSON válido.");
+  return parsed as T;
 }
 export function signBookingAttempt(attempt: string) {
   return createHmac("sha256", sessionKey())
@@ -127,7 +156,7 @@ export function privateJson(value: unknown, status = 200) {
   });
 }
 export function accessFailure(error: unknown) {
-  return privateJson(
+  const response = privateJson(
     {
       ok: false,
       error:
@@ -137,4 +166,8 @@ export function accessFailure(error: unknown) {
     },
     error instanceof AccessError ? error.status : 503,
   );
+  if (error instanceof AccessError && error.retryAfter) {
+    response.headers.set("Retry-After", String(error.retryAfter));
+  }
+  return response;
 }
