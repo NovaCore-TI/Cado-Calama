@@ -10,10 +10,18 @@ import { WhatsAppIcon } from '@/components/WhatsAppIcon';
 
 const links = [
   { label: 'Inicio', path: '/' },
-  { label: 'Conoce a nuestro equipo', path: '/equipo' },
-  { label: 'Información adicional', path: '/recursos' },
+  { label: 'Urgencias', path: '/urgencias' },
+  { label: 'Equipo', path: '/equipo' },
+  { label: 'Recursos', path: '/recursos' },
   { label: 'Blog', path: '/blog' },
+  { label: 'Preguntas', path: '/faq' },
   { label: 'Contacto', path: '/contacto' },
+];
+
+const mobileSpecialtyLinks = [
+  { label: 'Endodoncia', path: '/endodoncia-calama' },
+  { label: 'Dolor orofacial', path: '/dolor-orofacial' },
+  { label: 'TTM y bruxismo', path: '/trastornos-ttm-bruxismo' },
 ];
 
 export const Navbar = () => {
@@ -44,6 +52,6 @@ export const Navbar = () => {
       </nav>
       <div className="flex items-center gap-2"><Link href={TES_URL} onClick={() => setOpen(false)} className="btn-cado-primary rounded-xl px-3 py-3 text-center text-xs font-bold shadow-sm sm:px-5">¿Temor al dentista?</Link><button ref={menuButton} type="button" onClick={() => setOpen(!open)} className="rounded-xl p-2 text-[#513D49] hover:bg-[#F6F8F8] xl:hidden" aria-label={open ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={open} aria-controls={open ? 'mobile-navigation' : undefined}>{open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}</button></div>
     </div>
-    {open && <nav id="mobile-navigation" aria-label="Navegación móvil" className="max-h-[65dvh] overflow-y-auto border-t border-[#E2E7E7] bg-white px-5 py-4 xl:hidden"><div className="grid gap-1">{[...links, { label: 'Preguntas frecuentes', path: '/faq' }].map(item => <Link key={item.path} href={item.path} onClick={() => setOpen(false)} aria-current={pathname === item.path ? 'page' : undefined} className="rounded-xl px-4 py-3 text-sm font-medium text-[#513D49] hover:bg-[#F8EFF6]">{item.label}</Link>)}</div></nav>}
+    {open && <nav id="mobile-navigation" aria-label="Navegación móvil" className="max-h-[65dvh] overflow-y-auto border-t border-[#E2E7E7] bg-white px-5 py-4 xl:hidden"><div className="grid gap-1">{links.map(item => <Link key={item.path} href={item.path} onClick={() => setOpen(false)} aria-current={pathname === item.path ? 'page' : undefined} className="rounded-xl px-4 py-3 text-sm font-medium text-[#513D49] hover:bg-[#F8EFF6]">{item.label}</Link>)}<div className="mt-2 border-t border-[#E2E7E7] pt-2"><p className="px-4 py-1 text-[11px] font-bold uppercase tracking-wider text-[#766C75]">Especialidades</p>{mobileSpecialtyLinks.map(item => <Link key={item.path} href={item.path} onClick={() => setOpen(false)} aria-current={pathname === item.path ? 'page' : undefined} className="block rounded-xl px-4 py-2.5 text-sm font-medium text-[#513D49] hover:bg-[#F8EFF6]">{item.label}</Link>)}</div></div></nav>}
   </header>;
 };

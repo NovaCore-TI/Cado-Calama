@@ -49,6 +49,8 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
         id: String(row.id), title: String(row.titulo), slug: String(row.slug), excerpt: String(row.resumen),
         content: String(row.cuerpo), category: row.categoria as BlogPost['category'], author: String(row.autor_nombre),
         readTime: String(row.tiempo_lectura), date: String(row.published_at || ''), published: true,
+        coverImage: typeof row.imagen_portada === 'string' && row.imagen_portada ? row.imagen_portada : undefined,
+        coverAlt: typeof row.imagen_alt === 'string' && row.imagen_alt ? row.imagen_alt : undefined,
       })));
       setError('');
     } catch {
@@ -92,7 +94,9 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
           </div>
 
           <p className="text-xs sm:text-sm text-gray-600 max-w-xl font-sans">
-            Este espacio reúne contenido educativo sobre salud oral. Las publicaciones se mostrarán cuando el Dr. Javier Beiza revise y apruebe sus textos.
+            {blogPosts.some(post => post.published)
+              ? 'Artículos educativos revisados por el equipo clínico de CADO sobre dolor orofacial, miedo dental, bruxismo y cuidados postoperatorios.'
+              : 'Este espacio reúne contenido educativo sobre salud oral. Las publicaciones se mostrarán cuando el equipo clínico revise y apruebe sus textos.'}
           </p>
         </div>
 
@@ -145,8 +149,19 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
           filteredPosts.map((post) => (
             <article
               key={post.id}
-              className="material-card flex min-w-0 flex-col justify-between space-y-4 rounded-3xl p-6"
+              className="material-card flex min-w-0 flex-col justify-between overflow-hidden rounded-3xl"
             >
+              {post.coverImage && (
+                <img
+                  src={post.coverImage}
+                  alt={post.coverAlt || post.title}
+                  width={640}
+                  height={360}
+                  loading="lazy"
+                  className="aspect-[16/9] w-full border-b border-[#E2E7E7] object-cover"
+                />
+              )}
+              <div className="flex flex-1 flex-col justify-between space-y-4 p-6">
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-[11px] font-sans">
                   <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-[#A14B92] font-bold uppercase tracking-wider border border-purple-200">
@@ -176,6 +191,7 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
                   <span>Leer</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
+              </div>
               </div>
             </article>
           ))

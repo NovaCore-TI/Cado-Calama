@@ -82,6 +82,8 @@ export interface BlogPost {
   readTime: string;
   date: string;
   published: boolean;
+  coverImage?: string;
+  coverAlt?: string;
 }
 
 export interface SupabaseStatus {
@@ -179,6 +181,8 @@ type ArticleRow = {
   created_at: string;
   published_at: string | null;
   publicado: boolean;
+  imagen_portada?: string | null;
+  imagen_alt?: string | null;
 };
 type AppointmentRow = {
   estado_sync: string;
@@ -262,12 +266,64 @@ export function CadoProvider({
   const privateVersion = useRef(0);
   const refreshSequence = useRef(0);
   const availabilitySequence = useRef(0);
+  const blogSequence = useRef(0);
+  const appointmentsSequence = useRef(0);
   const activeDoctor = useRef<string | null>(null);
   const activeAuthUser = useRef<string | null>(null);
+  const lastSyncedDoctor = useRef<string | null>(null);
+  const mapArticle = (r: Partial<ArticleRow> & Record<string, unknown>, admin: boolean): BlogPost => ({
+    id: String(r.id),
+    title: String(r.titulo),
+    slug: String(r.slug),
+    excerpt: String(r.resumen ?? ""),
+    content: String(r.cuerpo ?? ""),
+    category: r.categoria as BlogPost["category"],
+    author: String(r.autor_nombre || ""),
+    readTime: String(r.tiempo_lectura || ""),
+    date: String(admin ? (r.published_at || r.created_at || "") : (r.published_at || "")),
+    published: Boolean(r.publicado),
+    coverImage: typeof r.imagen_portada === "string" && r.imagen_portada ? r.imagen_portada : undefined,
+    coverAlt: typeof r.imagen_alt === "string" && r.imagen_alt ? r.imagen_alt : undefined,
+  });
+  const mapAppointment = (r: AppointmentRow): Appointment => {
+    const q = r.cuestionarios_perfilamiento;
+    const extra = q?.respuestas_adicionales || {};
+    return {
+      id: r.codigo,
+      patientName: r.nombre_paciente,
+      email: r.email_paciente,
+      phone: r.telefono_paciente,
+      date: r.fecha,
+      time: String(r.hora).slice(0, 5),
+      comfortProfile: r.preferencias_confort || defaultComfort,
+      status: r.estado_atencion,
+      derivationStatus: r.estado_derivacion,
+      meetLink: r.meet_link || "",
+      createdAt: r.created_at,
+      syncedToSupabase: true,
+      syncStatus: r.estado_sync,
+      dentalinkAudit: r.fecha_derivacion
+        ? { derivedAt: r.fecha_derivacion, notes: r.notas_derivacion || "" }
+        : undefined,
+      questionnaire: q
+        ? {
+            id: q.id,
+            reason: q.motivo_consulta,
+            feeling: q.nivel_temor,
+            previousExperience: extra.previousExperience || "",
+            painSensitivity: extra.painSensitivity || "",
+            communicationPreference: extra.communicationPreference || "",
+            consent: q.consentimiento_privacidad,
+            createdAt: q.created_at,
+          }
+        : undefined,
+    };
+  };
   const clearPrivate = useCallback(() => {
     privateVersion.current += 1;
     activeDoctor.current = null;
     activeAuthUser.current = null;
+    lastSyncedDoctor.current = null;
     authorized.current = false;
     setAppointments([]);
     setAppointmentsError("");
@@ -315,29 +371,62 @@ export function CadoProvider({
       setSupabaseStatus({ connected: false, tablesReady: false, latencyMs: latency(), message: "No se pudo consultar la agenda." });
     }
   }, []);
-  const refreshSupabaseData = useCallback(async () => {
+  const refreshBlog = useCallback(async () => {
+    const version = privateVersion.current;
+    const request = ++blogSequence.current;
+    const isAuth = authorized.current;
+    const current = () => version === privateVersion.current && request === blogSequence.current;
+    const tasks: Promise<void>[] = [
+      api("/api/blog")
+        .then((result) => {
+          if (!current()) return;
+          setBlogPosts((result.data || []).map((r: Record<string, unknown>) => mapArticle(r, false)));
+        })
+        .catch(() => {}),
+    ];
+    if (isAuth) {
+      tasks.push(
+        api("/api/blog?admin=1")
+          .then((result) => {
+            if (!current() || !authorized.current) return;
+            setDoctorBlogPosts((result.data || []).map((r: ArticleRow) => mapArticle(r, true)));
+          })
+          .catch(() => {}),
+      );
+    }
+    await Promise.all(tasks);
+  }, []);
+  const refreshAppointments = useCallback(async (silent = false) => {
+    if (!authorized.current) return;
+    const version = privateVersion.current;
+    const request = ++appointmentsSequence.current;
+    const current = () => version === privateVersion.current && request === appointmentsSequence.current && authorized.current;
+    if (!silent) setAppointmentsLoading(true);
+    try {
+      const result = await api("/api/orientaciones");
+      if (!current()) return;
+      const mapped = ((result.data || []) as AppointmentRow[]).map(mapAppointment);
+      setAppointments(mapped);
+      setAppointmentsError("");
+      setQuestionnaires(mapped.flatMap((a) => (a.questionnaire ? [a.questionnaire] : [])));
+    } catch {
+      if (!current()) return;
+      setAppointmentsError("No se pudieron cargar las orientaciones.");
+    } finally {
+      if (!silent && current()) setAppointmentsLoading(false);
+    }
+  }, []);
+  const refreshSupabaseData = useCallback(async (options?: { silent?: boolean }) => {
     const version = privateVersion.current;
     const request = ++refreshSequence.current;
     const isAuth = authorized.current;
+    const silent = options?.silent === true;
     const current = () => version === privateVersion.current && request === refreshSequence.current;
-    setAppointmentsLoading(isAuth);
+    if (isAuth && !silent) setAppointmentsLoading(true);
     const availabilityTask = refreshAvailability();
     const blogTask = api("/api/blog").then((result) => {
       if (!current()) return;
-      setBlogPosts(
-        result.data.map((r: Record<string, unknown>) => ({
-          id: String(r.id),
-          title: String(r.titulo),
-          slug: String(r.slug),
-          excerpt: String(r.resumen),
-          content: String(r.cuerpo),
-          category: r.categoria,
-          author: String(r.autor_nombre || ""),
-          readTime: String(r.tiempo_lectura || ""),
-          date: String(r.published_at || ""),
-          published: Boolean(r.publicado),
-        })),
-      );
+      setBlogPosts((result.data || []).map((r: Record<string, unknown>) => mapArticle(r, false)));
     }).catch(() => {}); // Keep the last published list during a blog outage.
     try {
       const privateTask = isAuth
@@ -370,6 +459,7 @@ export function CadoProvider({
         return;
       }
       setDoctorUser(profile);
+      lastSyncedDoctor.current = profile.id;
       if (!orientacionesResult.ok) {
         setAppointmentsError("No se pudieron cargar las orientaciones.");
         setSupabaseStatus((s) => ({
@@ -380,42 +470,7 @@ export function CadoProvider({
       }
       const rows = orientacionesResult.data;
       if (!current() || !authorized.current) return;
-      const mappedAppointments: Appointment[] = (rows || []).map(
-        (r: AppointmentRow) => {
-          const q = r.cuestionarios_perfilamiento;
-          const extra = q?.respuestas_adicionales || {};
-          return {
-            id: r.codigo,
-            patientName: r.nombre_paciente,
-            email: r.email_paciente,
-            phone: r.telefono_paciente,
-            date: r.fecha,
-            time: String(r.hora).slice(0, 5),
-            comfortProfile: r.preferencias_confort || defaultComfort,
-            status: r.estado_atencion,
-            derivationStatus: r.estado_derivacion,
-            meetLink: r.meet_link || "",
-            createdAt: r.created_at,
-            syncedToSupabase: true,
-            syncStatus: r.estado_sync,
-            dentalinkAudit: r.fecha_derivacion
-              ? { derivedAt: r.fecha_derivacion, notes: r.notas_derivacion || "" }
-              : undefined,
-            questionnaire: q
-              ? {
-                  id: q.id,
-                  reason: q.motivo_consulta,
-                  feeling: q.nivel_temor,
-                  previousExperience: extra.previousExperience || "",
-                  painSensitivity: extra.painSensitivity || "",
-                  communicationPreference: extra.communicationPreference || "",
-                  consent: q.consentimiento_privacidad,
-                  createdAt: q.created_at,
-                }
-              : undefined,
-          };
-        },
-      );
+      const mappedAppointments = ((rows || []) as AppointmentRow[]).map(mapAppointment);
       setAppointments(mappedAppointments);
       setAppointmentsError("");
       setQuestionnaires(
@@ -425,38 +480,30 @@ export function CadoProvider({
       );
       // Drafts are visible only to the verified professional.
       if (current() && authorized.current && posts)
-        setDoctorBlogPosts(
-          posts.map((r: ArticleRow) => ({
-            id: r.id,
-            title: r.titulo,
-            slug: r.slug,
-            excerpt: r.resumen,
-            content: r.cuerpo,
-            category: r.categoria,
-            author: r.autor_nombre,
-            readTime: r.tiempo_lectura,
-            date: r.published_at || r.created_at,
-            published: r.publicado,
-          })),
-        );
+        setDoctorBlogPosts(posts.map((r: ArticleRow) => mapArticle(r, true)));
     } catch {
       if (current() && authorized.current) setAppointmentsError("No se pudieron cargar las orientaciones.");
     } finally {
-      if (current()) setAppointmentsLoading(false);
+      if (current() && !silent) setAppointmentsLoading(false);
       await Promise.all([availabilityTask, blogTask]);
     }
   }, [clearPrivate, refreshAvailability]);
   const publicRealtime = useLiveUpdates({ resources: ['availability', 'blog'], pollMs: 15_000 }, async (resource, reason) => {
     if (reason === 'change') setLastRealtimeEvent(new Date().toISOString());
     if (resource === 'availability' || reason === 'poll') await refreshAvailability();
-    else await refreshSupabaseData();
+    else if (resource === 'blog') await refreshBlog();
+    else await refreshSupabaseData({ silent: true });
   });
   const privateRealtime = useLiveUpdates({
     scope: 'doctor', doctorId: doctorUser?.id, authUserId: doctorUser?.auth_user_id,
     resources: ['appointments', 'availability', 'blog', 'profile'], enabled: isDoctorLoggedIn,
-  }, async (_resource, reason) => {
+  }, async (resource, reason) => {
     if (reason === 'change') setLastRealtimeEvent(new Date().toISOString());
-    await refreshSupabaseData();
+    if (resource === 'availability') await refreshAvailability();
+    else if (resource === 'blog') await refreshBlog();
+    else if (resource === 'appointments') await refreshAppointments(true);
+    else if (resource === 'profile') return;
+    else await refreshSupabaseData({ silent: true });
   });
   const realtimeConnected = publicRealtime && (!isDoctorLoggedIn || privateRealtime);
   useEffect(() => {
@@ -485,6 +532,11 @@ export function CadoProvider({
       };
     }
     if (path.startsWith("/admin")) {
+      if (authorized.current && activeDoctor.current && lastSyncedDoctor.current === activeDoctor.current) {
+        return () => {
+          active = false;
+        };
+      }
       void api("/api/auth/session")
         .then((r) => {
           if (active) acceptDoctor(r.doctor);
@@ -494,12 +546,12 @@ export function CadoProvider({
           if (active) void refreshSupabaseData();
         });
     } else {
-      void refreshSupabaseData();
+      void refreshSupabaseData({ silent: true });
       void api("/api/auth/session")
         .then((r) => {
           if (active) {
             acceptDoctor(r.doctor);
-            void refreshSupabaseData();
+            void refreshSupabaseData({ silent: true });
           }
         })
         .catch(() => {});
@@ -654,12 +706,15 @@ export function CadoProvider({
     void refreshSupabaseData();
     return app;
   }, [refreshSupabaseData]);
-  const mutate = async (operation: () => Promise<void>): Promise<boolean> => {
+  const mutate = async (
+    operation: () => Promise<void>,
+    refresh: () => Promise<void> = () => refreshSupabaseData({ silent: true }),
+  ): Promise<boolean> => {
     const version = privateVersion.current;
     try {
       await operation();
       if (version !== privateVersion.current) return false;
-      await refreshSupabaseData();
+      await refresh();
       return true;
     } catch (error) {
       const message =
@@ -671,12 +726,15 @@ export function CadoProvider({
       return false;
     }
   };
+  const applyAppointmentPatch = (id: string, patch: Partial<Appointment>) => {
+    setAppointments((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  };
   const updateAppointmentStatus: CadoContextType["updateAppointmentStatus"] = (
     id,
     status,
   ) =>
     mutate(async () => {
-      await api("/api/orientaciones", {
+      const result = await api("/api/orientaciones", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -685,13 +743,18 @@ export function CadoProvider({
           nuevoEstado: status,
         }),
       });
-    });
+      const row = result.data as Partial<AppointmentRow> | undefined;
+      applyAppointmentPatch(id, {
+        status: (row?.estado_atencion ?? status) as Appointment["status"],
+        syncStatus: row?.estado_sync,
+      });
+    }, () => refreshAppointments(true));
   const updateDerivationStatus: CadoContextType["updateDerivationStatus"] = (
     id,
     status,
   ) =>
     mutate(async () => {
-      await api("/api/orientaciones", {
+      const result = await api("/api/orientaciones", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -700,7 +763,14 @@ export function CadoProvider({
           nuevoEstado: status,
         }),
       });
-    });
+      const row = result.data as Partial<AppointmentRow> | undefined;
+      applyAppointmentPatch(id, {
+        derivationStatus: row?.estado_derivacion ?? status,
+        dentalinkAudit: row?.fecha_derivacion
+          ? { derivedAt: row.fecha_derivacion, notes: row.notas_derivacion || "" }
+          : undefined,
+      });
+    }, () => refreshAppointments(true));
   const cancelAppointment = (id: string) =>
     updateAppointmentStatus(id, "Cancelada");
   const rescheduleAppointment: CadoContextType["rescheduleAppointment"] = (
@@ -709,7 +779,7 @@ export function CadoProvider({
     time,
   ) =>
     mutate(async () => {
-      await api("/api/orientaciones", {
+      const result = await api("/api/orientaciones", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -719,6 +789,14 @@ export function CadoProvider({
           nuevaHora: time,
         }),
       });
+      const row = result.data as Partial<AppointmentRow> | undefined;
+      applyAppointmentPatch(id, {
+        date: row?.fecha ?? date,
+        time: row?.hora ? String(row.hora).slice(0, 5) : time,
+        syncStatus: row?.estado_sync,
+      });
+    }, async () => {
+      await Promise.all([refreshAppointments(true), refreshAvailability()]);
     });
   const toggleSlotAvailability = (slot: string) =>
     mutate(async () => {
@@ -732,7 +810,7 @@ export function CadoProvider({
           estado: availableSlots.includes(slot) ? "Bloqueado" : "Disponible",
         }),
       });
-    });
+    }, refreshAvailability);
   const addBlockedDate = (date: string) =>
     mutate(async () => {
       await api("/api/bloques", {
@@ -740,7 +818,7 @@ export function CadoProvider({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fecha: date, bloqueada: true }),
       });
-    });
+    }, refreshAvailability);
   const removeBlockedDate = (date: string) =>
     mutate(async () => {
       await api("/api/bloques", {
@@ -748,10 +826,10 @@ export function CadoProvider({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fecha: date, bloqueada: false }),
       });
-    });
+    }, refreshAvailability);
   const addBlogPost: CadoContextType["addBlogPost"] = (post) =>
     mutate(async () => {
-      await api("/api/blog", {
+      const result = await api("/api/blog", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -761,13 +839,19 @@ export function CadoProvider({
           cuerpo: post.content,
           publicado: post.published,
           slug: post.slug,
+          imagen_portada: post.coverImage ?? null,
+          imagen_alt: post.coverAlt ?? null,
         }),
       });
-    });
+      if (result.data) {
+        const created = mapArticle(result.data as ArticleRow, true);
+        setDoctorBlogPosts((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+      }
+    }, refreshBlog);
   const updateBlogPost: CadoContextType["updateBlogPost"] = (id, partial) =>
     mutate(async () => {
       const post = { ...doctorBlogPosts.find((p) => p.id === id), ...partial };
-      await api("/api/blog", {
+      const result = await api("/api/blog", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -778,9 +862,15 @@ export function CadoProvider({
           cuerpo: post.content,
           categoria: post.category,
           publicado: post.published,
+          imagen_portada: post.coverImage ?? null,
+          imagen_alt: post.coverAlt ?? null,
         }),
       });
-    });
+      if (result.data) {
+        const updated = mapArticle(result.data as ArticleRow, true);
+        setDoctorBlogPosts((prev) => prev.map((item) => (item.id === id ? updated : item)));
+      }
+    }, refreshBlog);
   const deleteBlogPost = (id: string) =>
     mutate(async () => {
       await api("/api/blog", {
@@ -788,7 +878,8 @@ export function CadoProvider({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-    });
+      setDoctorBlogPosts((prev) => prev.filter((item) => item.id !== id));
+    }, refreshBlog);
   return (
     <CadoContext.Provider
       value={{

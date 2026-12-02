@@ -1,8 +1,18 @@
 // Restricted Tiptap JSON, rendered as React nodes. Raw HTML is never executed.
+import { safeBlogImageUrl } from "./blog-images";
+
 export interface ArticleNode {
   type: string;
   text?: string;
-  attrs?: { level?: number; href?: string; start?: number };
+  attrs?: {
+    level?: number;
+    href?: string;
+    start?: number;
+    src?: string;
+    alt?: string;
+    width?: number;
+    height?: number;
+  };
   marks?: { type: string; attrs?: { href?: string } }[];
   content?: ArticleNode[];
 }
@@ -32,8 +42,22 @@ export function parseArticleContent(value: string): ArticleNode {
   const clean = (node: unknown, depth = 0): ArticleNode => {
     if (++count > 5000 || depth > 20 || !node || typeof node !== "object") throw Error("Contenido demasiado complejo.");
     const input = node as ArticleNode;
-    if (!["doc", "paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "hardBreak", "text"].includes(input.type)) throw Error("Formato de contenido no permitido.");
+    if (!["doc", "paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "hardBreak", "image", "text"].includes(input.type)) throw Error("Formato de contenido no permitido.");
     const result: ArticleNode = { type: input.type };
+    if (input.type === "image") {
+      const src = safeBlogImageUrl(input.attrs?.src);
+      if (!src) throw Error("La imagen del artículo no es válida.");
+      const alt = typeof input.attrs?.alt === "string" ? input.attrs.alt.trim().slice(0, 240) : "";
+      const width = Number(input.attrs?.width);
+      const height = Number(input.attrs?.height);
+      result.attrs = {
+        src,
+        alt,
+        ...(Number.isInteger(width) && width > 0 && width <= 4096 ? { width } : {}),
+        ...(Number.isInteger(height) && height > 0 && height <= 4096 ? { height } : {}),
+      };
+      return result;
+    }
     if (input.type === "text") {
       if (typeof input.text !== "string") throw Error("Texto inválido.");
       result.text = input.text;

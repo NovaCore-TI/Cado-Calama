@@ -49,8 +49,16 @@ export default async function ArticlePage({ params }: Props) {
         { href: '/blog/' + article.slug, label: article.titulo },
       ]} />
       <div className="mt-8">
-        <ArticleContent title={article.titulo} category={article.categoria} excerpt={article.resumen}
-          author={article.autor_nombre} readTime={article.tiempo_lectura} content={article.cuerpo} />
+        <ArticleContent
+          title={article.titulo}
+          category={article.categoria}
+          excerpt={article.resumen}
+          author={article.autor_nombre}
+          readTime={article.tiempo_lectura}
+          content={article.cuerpo}
+          coverImage={article.imagen_portada || undefined}
+          coverAlt={article.imagen_alt || undefined}
+        />
       </div>
       <Link
         href="/agendar"
