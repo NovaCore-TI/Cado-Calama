@@ -240,6 +240,8 @@ function DoctorDashboard() {
   const [newSlot, setNewSlot] = useState('19:00');
   const [newBlockedDate, setNewBlockedDate] = useState('');
   const [scheduleViewFilter, setScheduleViewFilter] = useState<'proximos' | 'con_citas' | 'todos'>('proximos');
+  // Orden de los bloques dentro de cada día: por hora (predeterminado) o con las citas primero.
+  const [blockOrder, setBlockOrder] = useState<'hora' | 'reservadas'>('hora');
   const [slotTimeInputByDate, setSlotTimeInputByDate] = useState<Record<string, string>>({});
   const [slotErrorByDate, setSlotErrorByDate] = useState<Record<string, string>>({});
 
@@ -1565,6 +1567,7 @@ function DoctorDashboard() {
                     </p>
                   </div>
 
+                  <div className="flex flex-col items-start gap-2 sm:items-end">
                   {/* FILTROS DE VISTA */}
                   <div className="flex flex-wrap items-center gap-2 bg-[#F6F8F8] p-1 rounded-2xl border border-[#E2E7E7] text-xs">
                     <button
@@ -1602,6 +1605,30 @@ function DoctorDashboard() {
                     >
                       Todos
                     </button>
+                  </div>
+
+                  {/* ORDEN DE LOS BLOQUES DENTRO DE CADA DÍA */}
+                  <div role="group" aria-label="Ordenar bloques" className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="font-semibold text-[#766C75]">Ordenar:</span>
+                    {([
+                      ['hora', 'Por hora'],
+                      ['reservadas', 'Reservadas primero'],
+                    ] as const).map(([value, text]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={blockOrder === value}
+                        onClick={() => setBlockOrder(value)}
+                        className={`rounded-full border px-2.5 py-1 font-semibold transition ${
+                          blockOrder === value
+                            ? 'border-[#A14B92] bg-[#A14B92] text-white'
+                            : 'border-[#E2E7E7] bg-white text-[#766C75] hover:text-[#513D49]'
+                        }`}
+                      >
+                        {text}
+                      </button>
+                    ))}
+                  </div>
                   </div>
                 </div>
 
@@ -1730,98 +1757,109 @@ function DoctorDashboard() {
                               </p>
                             ) : (
                               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                                {/* CITAS YA RESERVADAS POR PACIENTES */}
-                                {dayItem.bookedApps.map((bookedApp) => (
-                                  <div
-                                    key={bookedApp.id}
-                                    className="flex flex-col justify-between rounded-xl border border-emerald-300 bg-emerald-50/80 p-3 shadow-sm space-y-2"
-                                  >
-                                    <div className="flex items-center justify-between">
-                                      <span className="font-mono text-xs font-bold text-emerald-900">
-                                        🕒 {bookedApp.time} hrs
-                                      </span>
-                                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
-                                        ● Cita
-                                      </span>
-                                    </div>
-                                    <div>
-                                      <strong className="block text-xs font-semibold text-emerald-950 truncate">
-                                        {bookedApp.patientName}
-                                      </strong>
-                                      <span className="text-[10px] text-emerald-800">
-                                        {bookedApp.comfortProfile.tes
-                                          ? (bookedApp.comfortProfile.tes.music || 'Sin preferencia musical')
-                                          : <>{bookedApp.comfortProfile.soundPreference === 'silencio'
-                                          ? 'Silencio'
-                                          : 'Música'} · {bookedApp.comfortProfile.jawBreaks ? 'Pausas 5m' : 'Sin pausas'}</>}
-                                      </span>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => setOpenAppointmentId(bookedApp.id)}
-                                      className="text-left text-[11px] font-bold text-[#A14B92] hover:underline pt-1 border-t border-emerald-200"
-                                    >
-                                      Ver Ficha Clínica →
-                                    </button>
-                                  </div>
-                                ))}
-
-                                {/* BLOQUES LIBRES PARA RESERVA PÚBLICA */}
-                                {dayItem.freeTimes.map((timeStr) => {
-                                  const removing = pendingAgendaSlots.includes(`${dayItem.date}|${timeStr}`);
-                                  return (
-                                  <div
-                                    key={timeStr}
-                                    aria-busy={removing}
-                                    className={`group flex flex-col justify-between rounded-xl border p-3 transition duration-300 space-y-2 ${
-                                      removing
-                                        ? 'border-red-200 bg-red-50/40 cursor-wait'
-                                        : 'border-[#E2E7E7] bg-white hover:border-[#A14B92] hover:shadow-sm'
-                                    }`}
-                                  >
-                                    <div
-                                      className={`space-y-2 transition duration-300 ${
-                                        removing ? 'opacity-60 blur-[1px] motion-safe:animate-pulse' : ''
-                                      }`}
-                                    >
-                                    <div className="flex items-center justify-between">
-                                      <span className="font-mono text-xs font-bold text-[#513D49]">
-                                        🕒 {timeStr} hrs
-                                      </span>
-                                      <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-semibold text-[#A14B92] border border-purple-200">
-                                        Disponible
-                                      </span>
-                                    </div>
-                                    <span className="block text-[11px] text-[#766C75]">
-                                      Orientación virtual (15 min)
-                                    </span>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        saveAgenda([`${dayItem.date}|${timeStr}`])
-                                      }
-                                      className={`inline-flex items-center gap-1 text-[11px] font-semibold pt-1 border-t border-gray-100 ${
-                                        removing
-                                          ? 'text-red-700 cursor-wait'
-                                          : 'text-red-600 hover:text-red-800 hover:underline'
-                                      }`}
-                                    >
-                                      {removing ? (
-                                        <>
-                                          <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
-                                          <span>Quitando bloque…</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <span>Quitar este bloque</span>
-                                          <span aria-hidden="true">×</span>
-                                        </>
-                                      )}
-                                    </button>
-                                  </div>
-                                  );
-                                })}
+                                {/* CITAS Y BLOQUES LIBRES, ORDENADOS SEGÚN EL BOTÓN "ORDENAR" */}
+                                {[
+                                  ...dayItem.bookedApps.map((bookedApp) => ({ kind: 'cita' as const, time: bookedApp.time, bookedApp })),
+                                  ...dayItem.freeTimes.map((timeStr) => ({ kind: 'libre' as const, time: timeStr, timeStr })),
+                                ]
+                                  .sort((a, b) =>
+                                    blockOrder === 'reservadas' && a.kind !== b.kind
+                                      ? (a.kind === 'cita' ? -1 : 1)
+                                      : a.time.localeCompare(b.time) || (a.kind === 'cita' ? -1 : 1),
+                                  )
+                                  .map((item) => {
+                                    if (item.kind === 'cita') {
+                                      const { bookedApp } = item;
+                                      return (
+                                        <div
+                                          key={`cita-${bookedApp.id}`}
+                                          className="flex flex-col justify-between rounded-xl border border-emerald-300 bg-emerald-50/80 p-3 shadow-sm space-y-2"
+                                        >
+                                          <div className="flex items-center justify-between">
+                                            <span className="font-mono text-xs font-bold text-emerald-900">
+                                              🕒 {bookedApp.time} hrs
+                                            </span>
+                                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                                              ● Cita
+                                            </span>
+                                          </div>
+                                          <div>
+                                            <strong className="block text-xs font-semibold text-emerald-950 truncate">
+                                              {bookedApp.patientName}
+                                            </strong>
+                                            <span className="text-[10px] text-emerald-800">
+                                              {bookedApp.comfortProfile.tes
+                                                ? (bookedApp.comfortProfile.tes.music || 'Sin preferencia musical')
+                                                : <>{bookedApp.comfortProfile.soundPreference === 'silencio'
+                                                ? 'Silencio'
+                                                : 'Música'} · {bookedApp.comfortProfile.jawBreaks ? 'Pausas 5m' : 'Sin pausas'}</>}
+                                            </span>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() => setOpenAppointmentId(bookedApp.id)}
+                                            className="text-left text-[11px] font-bold text-[#A14B92] hover:underline pt-1 border-t border-emerald-200"
+                                          >
+                                            Ver Ficha Clínica →
+                                          </button>
+                                        </div>
+                                      );
+                                    }
+                                    const { timeStr } = item;
+                                    const removing = pendingAgendaSlots.includes(`${dayItem.date}|${timeStr}`);
+                                    return (
+                                      <div
+                                        key={`libre-${timeStr}`}
+                                        aria-busy={removing}
+                                        className={`group flex flex-col justify-between rounded-xl border p-3 transition duration-300 space-y-2 ${
+                                          removing
+                                            ? 'border-red-200 bg-red-50/40 cursor-wait'
+                                            : 'border-[#E2E7E7] bg-white hover:border-[#A14B92] hover:shadow-sm'
+                                        }`}
+                                      >
+                                        <div
+                                          className={`space-y-2 transition duration-300 ${
+                                            removing ? 'opacity-60 blur-[1px] motion-safe:animate-pulse' : ''
+                                          }`}
+                                        >
+                                        <div className="flex items-center justify-between">
+                                          <span className="font-mono text-xs font-bold text-[#513D49]">
+                                            🕒 {timeStr} hrs
+                                          </span>
+                                          <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-semibold text-[#A14B92] border border-purple-200">
+                                            Disponible
+                                          </span>
+                                        </div>
+                                        <span className="block text-[11px] text-[#766C75]">
+                                          Orientación virtual (15 min)
+                                        </span>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            saveAgenda([`${dayItem.date}|${timeStr}`])
+                                          }
+                                          className={`inline-flex items-center gap-1 text-[11px] font-semibold pt-1 border-t border-gray-100 ${
+                                            removing
+                                              ? 'text-red-700 cursor-wait'
+                                              : 'text-red-600 hover:text-red-800 hover:underline'
+                                          }`}
+                                        >
+                                          {removing ? (
+                                            <>
+                                              <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
+                                              <span>Quitando bloque…</span>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <span>Quitar este bloque</span>
+                                              <span aria-hidden="true">×</span>
+                                            </>
+                                          )}
+                                        </button>
+                                      </div>
+                                    );
+                                  })}
                               </div>
                             )}
 

@@ -157,3 +157,30 @@ test('Agregar hora manual acepta cualquier hora válida y avisa junto al botón 
   assert.doesNotMatch(label(render()), /Agregando…/);
   assert.equal(input().props.value, '', 'el campo se limpia al guardar');
 });
+
+test('El tablero ordena los bloques por hora y permite ver las reservadas primero', () => {
+  const date = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const render = dashboard(async () => true, {
+    availableSlots: [`${date}|19:30`, `${date}|19:15`],
+    appointments: [
+      { id: 'b', date, time: '19:45', status: 'Programada', patientName: 'Paciente B', comfortProfile: {} },
+      { id: 'a', date, time: '19:00', status: 'Programada', patientName: 'Paciente A', comfortProfile: {} },
+    ],
+  });
+  nodes(render()).find(node => node.type === 'button' && label(node) === 'Disponibilidad').props.onClick();
+  const order = () => {
+    const grid = nodes(render()).find(node => node.type === 'div' && /lg:grid-cols-4/.test(node.props?.className || ''));
+    return [...label(grid).matchAll(/(\d{2}:\d{2}) hrs/g)].map(match => match[1]);
+  };
+  const button = text => nodes(render()).find(node => node.type === 'button' && label(node) === text);
+
+  assert.deepEqual(order(), ['19:00', '19:15', '19:30', '19:45'], 'por defecto, ordenados por hora');
+  assert.equal(button('Por hora').props['aria-pressed'], true);
+
+  button('Reservadas primero').props.onClick();
+  assert.deepEqual(order(), ['19:00', '19:45', '19:15', '19:30'], 'citas primero y luego bloques libres, cada grupo por hora');
+  assert.equal(button('Reservadas primero').props['aria-pressed'], true);
+
+  button('Por hora').props.onClick();
+  assert.deepEqual(order(), ['19:00', '19:15', '19:30', '19:45']);
+});
