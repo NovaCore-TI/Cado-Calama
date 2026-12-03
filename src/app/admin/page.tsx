@@ -2,8 +2,12 @@
 import { GuideLibrary } from "@/components/GuideLibrary";
 import dynamic from "next/dynamic";
 import { articlePlainText } from "@/lib/article-content";
-import { standardWeekSlots, saveSlotBatch } from "@/lib/agenda-batch";
-import { futureChileSlot, VIRTUAL_TIMES } from "@/lib/booking-validation";
+import { standardSlotsForDate, standardWeekSlots, saveSlotBatch } from "@/lib/agenda-batch";
+import {
+  futureChileBookableSlot,
+  slotsOverlap,
+  validSlotTime,
+} from "@/lib/booking-validation";
 import { articleVersion, clearSyncedArticle, clearSyncedDerivation, readDoctorOffline, saveDoctorOffline, type DerivationStatus, type OfflineArticle, type OfflineChanges } from "@/lib/doctor-offline";
 import { syncOfflineArticle, syncOfflineDerivation } from "@/lib/doctor-offline-sync";
 import { DoctorLoginForm } from "@/components/admin/DoctorLoginForm";
@@ -30,6 +34,7 @@ import {
   FileText,
   HelpCircle,
   LayoutDashboard,
+  Loader2,
   LogOut,
   MessageCircle,
   Phone,
@@ -236,6 +241,7 @@ function DoctorDashboard() {
   const [newBlockedDate, setNewBlockedDate] = useState('');
   const [scheduleViewFilter, setScheduleViewFilter] = useState<'proximos' | 'con_citas' | 'todos'>('proximos');
   const [slotTimeInputByDate, setSlotTimeInputByDate] = useState<Record<string, string>>({});
+  const [slotErrorByDate, setSlotErrorByDate] = useState<Record<string, string>>({});
 
   // Blog CMS
   const [postTitle, setPostTitle] = useState('');
@@ -635,11 +641,15 @@ function DoctorDashboard() {
   const agendaRunning = useRef(false);
   const [agendaBusy, setAgendaBusy] = useState(false);
   const [agendaMessage, setAgendaMessage] = useState('');
+  // Bloques (fecha|hora) que se están guardando ahora: el tablero los muestra difuminados
+  // y con "Quitando…" hasta que el servidor confirma y la agenda se recarga.
+  const [pendingAgendaSlots, setPendingAgendaSlots] = useState<string[]>([]);
   async function saveAgenda(slots: string[], save = toggleSlotAvailability) {
     if (agendaRunning.current) return false;
     agendaRunning.current = true;
     const owner = currentDoctorId.current;
     setAgendaBusy(true);
+    setPendingAgendaSlots(slots);
     setAgendaMessage('Guardando cambios de agenda…');
     try {
       const result = await saveSlotBatch(slots, async (slot) => {
@@ -652,34 +662,49 @@ function DoctorDashboard() {
     } finally {
       agendaRunning.current = false;
       setAgendaBusy(false);
+      setPendingAgendaSlots([]);
     }
   }
   async function handleGenerateCalamaEveningSlots() {
     if (!newSlotDate) return;
-    const occupied = new Set(appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`));
-    const slots = VIRTUAL_TIMES.map(t => `${newSlotDate}|${t}`).filter(key =>
-      futureChileSlot(newSlotDate, key.split('|')[1]) && !blockedDates.includes(newSlotDate) && !availableSlots.includes(key) && !occupied.has(key));
-    await saveAgenda(slots);
+    if (blockedDates.includes(newSlotDate)) return;
+    const occupied = appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`);
+    await saveAgenda(standardSlotsForDate(newSlotDate, availableSlots, occupied));
   }
+  // Bloques manuales: a diferencia de la semana estándar (19:00–19:45), aceptan cualquier
+  // hora en pasos de 5 minutos hasta las 23:45, siempre que no se crucen con otro bloque o
+  // cita del día (cada sesión dura 15 minutos). PostgreSQL aplica las mismas reglas.
+  function manualSlotProblem(dateStr: string, time: string): string | null {
+    if (!dateStr || !time) return 'Elige una fecha y una hora.';
+    if (!validSlotTime(time)) {
+      return 'Usa una hora en pasos de 5 minutos (por ejemplo 10:05 o 10:10), hasta las 23:45.';
+    }
+    if (!futureChileBookableSlot(dateStr, time)) return 'Esa fecha y hora ya pasaron.';
+    if (blockedDates.includes(dateStr)) {
+      return 'Esta fecha está bloqueada. Desbloquéala antes de habilitar horarios.';
+    }
+    const bookedTimes = appointments
+      .filter((app) => app.date === dateStr && app.status === 'Programada')
+      .map((app) => app.time);
+    if (bookedTimes.includes(time)) return 'Ese horario ya tiene una reserva. La cita se conserva.';
+    const freeTimes = availableSlots
+      .filter((slot) => slot.startsWith(`${dateStr}|`))
+      .map((slot) => slot.split('|')[1]);
+    if (freeTimes.includes(time)) return 'Ese bloque ya está habilitado.';
+    const clash = [...freeTimes, ...bookedTimes].sort().find((other) => slotsOverlap(other, time));
+    if (clash) {
+      return `Se cruza con el bloque de las ${clash}. Deja al menos 15 minutos entre bloques.`;
+    }
+    return null;
+  }
+
   async function handleEnableSlot() {
-    if (!futureChileSlot(newSlotDate, newSlot)) {
-      setAgendaMessage('Selecciona un bloque virtual futuro entre 19:00 y 20:00.');
+    const problem = manualSlotProblem(newSlotDate, newSlot);
+    if (problem) {
+      setAgendaMessage(problem);
       return;
     }
-    if (blockedDates.includes(newSlotDate)) {
-      setAgendaMessage('Esta fecha está bloqueada. Desbloquéala antes de habilitar horarios.');
-      return;
-    }
-    if (appointments.some(app => app.date === newSlotDate && app.time === newSlot && app.status === 'Programada')) {
-      setAgendaMessage('Ese horario ya tiene una reserva. La cita se conserva.');
-      return;
-    }
-    const key = `${newSlotDate}|${newSlot}`;
-    if (availableSlots.includes(key)) {
-      setAgendaMessage('Ese bloque ya está habilitado.');
-      return;
-    }
-    await saveAgenda([key]);
+    await saveAgenda([`${newSlotDate}|${newSlot}`]);
   }
 
   // Agrupación y gestión avanzada de agenda por fecha
@@ -798,18 +823,22 @@ function DoctorDashboard() {
   }
 
   async function handleAddStandardSlotsForDate(dateStr: string) {
-    const occupied = new Set(appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`));
-    await saveAgenda(VIRTUAL_TIMES.map(t => `${dateStr}|${t}`).filter(key =>
-      futureChileSlot(dateStr, key.split('|')[1]) && !blockedDates.includes(dateStr) && !availableSlots.includes(key) && !occupied.has(key)));
+    if (blockedDates.includes(dateStr)) return;
+    const occupied = appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`);
+    await saveAgenda(standardSlotsForDate(dateStr, availableSlots, occupied));
   }
 
   async function handleAddCustomSlotToDate(dateStr: string) {
-    const time = slotTimeInputByDate[dateStr] || '19:45';
-    if (!time) return;
-    const key = `${dateStr}|${time}`;
-    if (!availableSlots.includes(key)) {
-      if (!futureChileSlot(dateStr, time)) { setAgendaMessage('Selecciona un bloque virtual futuro entre 19:00 y 20:00.'); return; }
-      if (!await saveAgenda([key])) return;
+    const time = slotTimeInputByDate[dateStr] || '';
+    const problem = manualSlotProblem(dateStr, time);
+    setSlotErrorByDate((prev) => ({ ...prev, [dateStr]: problem || '' }));
+    if (problem) return;
+    if (!await saveAgenda([`${dateStr}|${time}`])) {
+      setSlotErrorByDate((prev) => ({
+        ...prev,
+        [dateStr]: 'No se pudo guardar el bloque. Revisa la conexión o que no se cruce con otro bloque.',
+      }));
+      return;
     }
     setSlotTimeInputByDate((prev) => ({ ...prev, [dateStr]: '' }));
   }
@@ -1407,7 +1436,7 @@ function DoctorDashboard() {
                     </h2>
                   </div>
                   <p className="text-xs text-[#766C75]">
-                    Elige una fecha y una hora para habilitarla inmediatamente en la web pública.
+                    Elige cualquier fecha y hora (en pasos de 5 minutos) para habilitarla inmediatamente en la web pública. Cada bloque dura 15 minutos y no puede cruzarse con otro.
                   </p>
 
                   <div className="flex flex-wrap gap-2.5 pt-1">
@@ -1423,9 +1452,10 @@ function DoctorDashboard() {
                     </label>
 
                     <label className="text-xs font-semibold text-[#513D49] flex-1 min-w-[110px]">
-                      Hora (15 min)
+                      Hora (cualquier hora · 15 min)
                       <input
                         type="time"
+                        step={300}
                         value={newSlot}
                         onChange={(e) => setNewSlot(e.target.value)}
                         className="mt-1 w-full rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-normal outline-none focus:border-[#A14B92]"
@@ -1670,17 +1700,25 @@ function DoctorDashboard() {
                               )}
 
                               {/* BOTÓN QUITAR TODOS LOS LIBRES DE ESTE DÍA */}
-                              {dayItem.freeTimes.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleClearDateSlots(dayItem.date)}
-                                  className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 transition"
-                                  title="Quitar todos los bloques disponibles de esta fecha"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                  <span>Quitar libres</span>
-                                </button>
-                              )}
+                              {dayItem.freeTimes.length > 0 && (() => {
+                                const clearingDay = dayItem.freeTimes.some((t) =>
+                                  pendingAgendaSlots.includes(`${dayItem.date}|${t}`),
+                                );
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleClearDateSlots(dayItem.date)}
+                                    aria-busy={clearingDay}
+                                    className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 transition disabled:cursor-wait"
+                                    title="Quitar todos los bloques disponibles de esta fecha"
+                                  >
+                                    {clearingDay
+                                      ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
+                                      : <Trash2 className="h-3 w-3" />}
+                                    <span>{clearingDay ? 'Quitando…' : 'Quitar libres'}</span>
+                                  </button>
+                                );
+                              })()}
                             </div>
                           </div>
 
@@ -1729,11 +1767,23 @@ function DoctorDashboard() {
                                 ))}
 
                                 {/* BLOQUES LIBRES PARA RESERVA PÚBLICA */}
-                                {dayItem.freeTimes.map((timeStr) => (
+                                {dayItem.freeTimes.map((timeStr) => {
+                                  const removing = pendingAgendaSlots.includes(`${dayItem.date}|${timeStr}`);
+                                  return (
                                   <div
                                     key={timeStr}
-                                    className="group flex flex-col justify-between rounded-xl border border-[#E2E7E7] bg-white p-3 hover:border-[#A14B92] hover:shadow-sm transition space-y-2"
+                                    aria-busy={removing}
+                                    className={`group flex flex-col justify-between rounded-xl border p-3 transition duration-300 space-y-2 ${
+                                      removing
+                                        ? 'border-red-200 bg-red-50/40 cursor-wait'
+                                        : 'border-[#E2E7E7] bg-white hover:border-[#A14B92] hover:shadow-sm'
+                                    }`}
                                   >
+                                    <div
+                                      className={`space-y-2 transition duration-300 ${
+                                        removing ? 'opacity-60 blur-[1px] motion-safe:animate-pulse' : ''
+                                      }`}
+                                    >
                                     <div className="flex items-center justify-between">
                                       <span className="font-mono text-xs font-bold text-[#513D49]">
                                         🕒 {timeStr} hrs
@@ -1742,50 +1792,92 @@ function DoctorDashboard() {
                                         Disponible
                                       </span>
                                     </div>
-                                    <span className="text-[11px] text-[#766C75]">
+                                    <span className="block text-[11px] text-[#766C75]">
                                       Orientación virtual (15 min)
                                     </span>
+                                    </div>
                                     <button
                                       type="button"
                                       onClick={() =>
                                         saveAgenda([`${dayItem.date}|${timeStr}`])
                                       }
-                                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 hover:text-red-800 hover:underline pt-1 border-t border-gray-100"
+                                      className={`inline-flex items-center gap-1 text-[11px] font-semibold pt-1 border-t border-gray-100 ${
+                                        removing
+                                          ? 'text-red-700 cursor-wait'
+                                          : 'text-red-600 hover:text-red-800 hover:underline'
+                                      }`}
                                     >
-                                      <span>Quitar este bloque</span>
-                                      <span>×</span>
+                                      {removing ? (
+                                        <>
+                                          <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
+                                          <span>Quitando bloque…</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <span>Quitar este bloque</span>
+                                          <span aria-hidden="true">×</span>
+                                        </>
+                                      )}
                                     </button>
                                   </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             )}
 
-                            {/* AGREGAR HORA RÁPIDA A ESTE DÍA */}
-                            <div className="mt-3 flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E7E7]/60 text-xs">
-                              <span className="w-full text-[#766C75] text-[11px] sm:w-auto">
-                                Añadir hora personalizada a este día:
-                              </span>
-                              <input
-                                type="time"
-                                aria-label="Hora personalizada"
-                                value={slotTimeInputByDate[dayItem.date] || ''}
-                                onChange={(e) =>
-                                  setSlotTimeInputByDate((prev) => ({
-                                    ...prev,
-                                    [dayItem.date]: e.target.value,
-                                  }))
-                                }
-                                className="min-w-0 flex-1 rounded-lg border border-[#B3BFBF] bg-white px-2 py-1 text-xs sm:flex-none"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => handleAddCustomSlotToDate(dayItem.date)}
-                                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[#513D49] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#3E2D37]"
-                              >
-                                <Plus className="h-3 w-3" />
-                                <span>Agregar</span>
-                              </button>
-                            </div>
+                            {/* AGREGAR UN BLOQUE MANUAL A CUALQUIER HORA DE ESTE DÍA */}
+                            {(() => {
+                              const typedTime = slotTimeInputByDate[dayItem.date] || '';
+                              const adding = Boolean(typedTime) &&
+                                pendingAgendaSlots.includes(`${dayItem.date}|${typedTime}`);
+                              const inputId = `hora-manual-${dayItem.date}`;
+                              const errorId = `error-hora-${dayItem.date}`;
+                              const error = slotErrorByDate[dayItem.date];
+                              return (
+                                <div className="mt-3 pt-2 border-t border-[#E2E7E7]/60 text-xs">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <label htmlFor={inputId} className="w-full text-[#766C75] text-[11px] sm:w-auto">
+                                      Agregar hora manual (bloque de 15 min):
+                                    </label>
+                                    <input
+                                      id={inputId}
+                                      type="time"
+                                      step={300}
+                                      aria-label="Hora personalizada"
+                                      aria-invalid={Boolean(error)}
+                                      aria-describedby={error ? errorId : undefined}
+                                      value={typedTime}
+                                      onChange={(e) => {
+                                        setSlotTimeInputByDate((prev) => ({
+                                          ...prev,
+                                          [dayItem.date]: e.target.value,
+                                        }));
+                                        setSlotErrorByDate((prev) => ({ ...prev, [dayItem.date]: '' }));
+                                      }}
+                                      className={`min-w-0 flex-1 rounded-lg border bg-white px-2 py-1 text-xs sm:flex-none ${
+                                        error ? 'border-red-400' : 'border-[#B3BFBF]'
+                                      }`}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAddCustomSlotToDate(dayItem.date)}
+                                      aria-busy={adding}
+                                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[#513D49] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#3E2D37] disabled:cursor-wait disabled:opacity-80"
+                                    >
+                                      {adding
+                                        ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
+                                        : <Plus className="h-3 w-3" />}
+                                      <span>{adding ? 'Agregando…' : 'Agregar'}</span>
+                                    </button>
+                                  </div>
+                                  {error && (
+                                    <p id={errorId} role="alert" className="mt-1.5 text-[11px] font-semibold text-red-700">
+                                      {error}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                       );
