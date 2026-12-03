@@ -1,4 +1,5 @@
 import { normalizeArticleContent, articlePlainText } from "@/lib/article-content";
+import { safeBlogImageUrl } from "@/lib/blog-images";
 import { NextRequest } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getServerDatabase } from "@/lib/server-db";
@@ -11,7 +12,7 @@ import {
 } from "@/lib/doctor-auth";
 
 const PUBLIC_BLOG_FIELDS =
-  "id,titulo,slug,categoria,resumen,cuerpo,autor_nombre,tiempo_lectura,publicado,published_at";
+  "id,titulo,slug,categoria,resumen,cuerpo,autor_nombre,tiempo_lectura,publicado,published_at,imagen_portada,imagen_alt";
 function article(body: Record<string, unknown>) {
   const title = body.titulo,
     content = body.cuerpo;
@@ -39,6 +40,18 @@ function article(body: Record<string, unknown>) {
           .replace(/^-|-$/g, "");
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 160)
     throw new AccessError(400, "La URL del artículo no es válida.");
+  const coverRaw = body.imagen_portada;
+  const coverImage =
+    coverRaw === undefined || coverRaw === null || coverRaw === ""
+      ? null
+      : safeBlogImageUrl(coverRaw);
+  if (coverRaw !== undefined && coverRaw !== null && coverRaw !== "" && !coverImage) {
+    throw new AccessError(400, "La imagen de portada no es válida.");
+  }
+  const coverAlt =
+    coverImage && typeof body.imagen_alt === "string"
+      ? body.imagen_alt.trim().slice(0, 240) || null
+      : null;
   return {
     titulo: title.trim(),
     slug,
@@ -51,6 +64,7 @@ function article(body: Record<string, unknown>) {
     categoria: typeof body.categoria === "string" ? body.categoria : "Cuidados",
     publicado: body.publicado === true,
     estado_publicacion: body.publicado === true ? "Publicado" : "Borrador",
+    ...(body.imagen_portada !== undefined ? { imagen_portada: coverImage, imagen_alt: coverAlt } : {}),
   };
 }
 export async function GET(request: NextRequest) {

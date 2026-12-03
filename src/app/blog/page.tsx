@@ -13,12 +13,14 @@ export const dynamic = 'force-dynamic';
 
 export default async function BlogPage() {
   const { data, error } = await supabase.from('articulos_blog')
-    .select('id,titulo,slug,resumen,cuerpo,categoria,autor_nombre,tiempo_lectura,published_at')
+    .select('id,titulo,slug,resumen,cuerpo,categoria,autor_nombre,tiempo_lectura,published_at,imagen_portada,imagen_alt')
     .eq('publicado', true).order('published_at', { ascending: false }).order('id', { ascending: false });
   const posts: BlogPost[] = error ? [] : (data || []).map(row => ({
     id: row.id, title: row.titulo, slug: row.slug, excerpt: row.resumen, content: row.cuerpo,
     category: row.categoria, author: row.autor_nombre, readTime: row.tiempo_lectura,
     date: row.published_at || '', published: true,
+    coverImage: row.imagen_portada || undefined,
+    coverAlt: row.imagen_alt || undefined,
   }));
   return <BlogListing initialPosts={posts} />;
 }

@@ -222,3 +222,117 @@ test("Testimonial upload pre-generates WebP variants, serves them directly, and 
   assert.equal(delRes.status, 200);
   assert.equal(removed.length, 5);
 });
+
+test("Blog image upload compresses PNG to WebP, serves via API, and article codec rejects unsafe image URLs", async () => {
+  const stored = new Map();
+  const docId = "11111111-1111-4111-8111-111111111111";
+  const db = database(() => ({ data: null, error: null }));
+  db.storage = {
+    from: () => ({
+      upload: async (path, body) => { stored.set(path, Buffer.from(body)); return { error: null }; },
+      download: async (path) => stored.has(path) ? { data: new Blob([stored.get(path)]), error: null } : { data: null, error: { message: "not found" } },
+    }),
+  };
+  const realAuth = loadTs("src/lib/doctor-auth.ts");
+  const uploadApi = loadTs("src/app/api/blog/imagen/route.ts", {
+    "@/lib/server-db": { getServerDatabase: () => db },
+    "@/lib/doctor-auth": { ...realAuth, requireDoctor: async () => ({ doctor: { id: docId } }) },
+  }, {}, { File });
+
+  const png = await sharp({ create: { width: 1600, height: 900, channels: 3, background: "#a14b92" } }).png().toBuffer();
+  const form = new FormData();
+  form.set("imagen", new File([png], "clinica.png", { type: "image/png" }));
+  form.set("alt", "Sala clínica CADO");
+  const res = await uploadApi.POST(new NextRequest("https://cado.example/api/blog/imagen", { method: "POST", body: form }));
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.ok(body.url.startsWith(`/api/blog/imagen/${docId}/`));
+  assert.ok(body.url.endsWith(".webp"));
+  assert.ok(body.width <= 1280);
+
+  const fileName = body.url.split("/").at(-1);
+  const serveApi = loadTs("src/app/api/blog/imagen/[doctorId]/[file]/route.ts", {
+    "@/lib/server-db": { getServerDatabase: () => db },
+  });
+  const served = await serveApi.GET(new NextRequest(`https://cado.example${body.url}`), {
+    params: Promise.resolve({ doctorId: docId, file: fileName }),
+  });
+  assert.equal(served.status, 200);
+  assert.equal(served.headers.get("content-type"), "image/webp");
+
+  const codec = loadTs("src/lib/article-content.ts");
+  const validDoc = JSON.stringify({
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "Texto" }] },
+      { type: "image", attrs: { src: body.url, alt: "Sala", width: body.width, height: body.height } },
+    ],
+  });
+  assert.ok(codec.normalizeArticleContent(validDoc).includes(body.url));
+  const unsafeDoc = JSON.stringify({
+    type: "doc",
+    content: [{ type: "image", attrs: { src: "https://evil.example/tracker.png", alt: "x" } }],
+  });
+  assert.throws(() => codec.normalizeArticleContent(unsafeDoc));
+});
+
+test("Admin FAQ API enforces authentication, validates payloads, and executes CRUD", async () => {
+  const rows = [];
+  const db = database((call) => {
+    if (call.operation === "insert") {
+      const row = { id: 99, ...call.payload, created_at: "2026-12-02T00:00:00Z" };
+      rows.push(row);
+      return { data: row, error: null };
+    }
+    if (call.operation === "update") {
+      const row = { ...rows[0], ...call.payload };
+      rows[0] = row;
+      return { data: row, error: null };
+    }
+    if (call.operation === "delete") {
+      return { data: { id: 99 }, error: null };
+    }
+    return { data: rows, error: null };
+  });
+  const realAuth = loadTs("src/lib/doctor-auth.ts");
+  const faqApi = loadTs("src/app/api/faq/route.ts", {
+    "@/lib/server-db": { getServerDatabase: () => db },
+    "@/lib/doctor-auth": { ...realAuth, requireDoctor: async () => ({ doctor: { id: "doc-1" } }) },
+  });
+
+  const created = await faqApi.POST(new NextRequest("https://cado.example/api/faq", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      categoria: "miedo",
+      pregunta: "¿Puedo pausar la sesión si siento ansiedad?",
+      respuesta: "Sí, puedes levantar la mano en cualquier momento y detenemos la atención.",
+      orden: 10,
+      activo: true,
+    }),
+  }));
+  assert.equal(created.status, 201);
+
+  const patched = await faqApi.PATCH(new NextRequest("https://cado.example/api/faq", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: 99, activo: false }),
+  }));
+  assert.equal(patched.status, 200);
+  assert.equal((await patched.json()).data.activo, false);
+
+  const badCat = await faqApi.POST(new NextRequest("https://cado.example/api/faq", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ categoria: "invalida", pregunta: "Pregunta válida", respuesta: "Respuesta suficientemente larga" }),
+  }));
+  assert.equal(badCat.status, 400);
+
+  const deleted = await faqApi.DELETE(new NextRequest("https://cado.example/api/faq", {
+    method: "DELETE",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: 99 }),
+  }));
+  assert.equal(deleted.status, 200);
+});

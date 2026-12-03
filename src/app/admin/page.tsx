@@ -12,7 +12,9 @@ import { ArticlePreviewModal, DeleteArticleModal } from "@/components/admin/Arti
 import { DerivacionesSection } from "@/components/admin/DerivacionesSection";
 import { IntegracionesSection } from "@/components/admin/IntegracionesSection";
 const TestimonialManager = dynamic(() => import("@/components/TestimonialManager"));
+const FaqManager = dynamic(() => import("@/components/admin/FaqManager"));
 const RichTextEditor = dynamic(() => import("@/components/RichTextEditor"), { ssr: false });
+import { formatBytes } from "@/lib/blog-images";
 
 import { useState, useEffect, useMemo, useRef, type FormEvent } from 'react';
 import Image from 'next/image';
@@ -26,6 +28,7 @@ import {
   Clock3,
   ExternalLink,
   FileText,
+  HelpCircle,
   LayoutDashboard,
   LogOut,
   MessageCircle,
@@ -42,7 +45,7 @@ import {
 import { useCado, type Appointment, type BlogPost } from '@/context/CadoContext';
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 
-type Section = 'resumen' | 'orientaciones' | 'disponibilidad' | 'derivaciones' | 'contenidos' | 'recursos' | 'testimonios' | 'integraciones';
+type Section = 'resumen' | 'orientaciones' | 'disponibilidad' | 'derivaciones' | 'contenidos' | 'faq' | 'recursos' | 'testimonios' | 'integraciones';
 
 const navigation = [
   { id: 'resumen', label: 'Resumen', icon: LayoutDashboard },
@@ -50,6 +53,7 @@ const navigation = [
   { id: 'disponibilidad', label: 'Disponibilidad', icon: CalendarDays },
   { id: 'derivaciones', label: 'Derivaciones', icon: ArrowRight },
   { id: 'contenidos', label: 'Contenidos Blog', icon: FileText },
+  { id: 'faq', label: 'Preguntas Frecuentes', icon: HelpCircle },
   { id: 'recursos', label: 'Guías para pacientes', icon: FileText },
   { id: 'testimonios', label: 'Testimonios', icon: MessageCircle },
   { id: 'integraciones', label: 'Integraciones', icon: Video },
@@ -79,7 +83,12 @@ const sectionTitles: Record<Section, { eyebrow: string; title: string; descripti
   contenidos: {
     eyebrow: 'Educación sin Miedo',
     title: 'Gestor de Contenidos del Blog',
-    description: 'Redacta, edita y publica artículos orientados a resolver dudas sobre fobia dental, bruxismo y postoperatorio.',
+    description: 'Redacta, edita y publica artículos con imágenes comprimidas en WebP sobre fobia dental, bruxismo y postoperatorio.',
+  },
+  faq: {
+    eyebrow: 'Orientación Clara',
+    title: 'Preguntas Frecuentes (FAQ)',
+    description: 'Agrega, edita, ordena u oculta las preguntas frecuentes que los pacientes consultan en la página pública.',
   },
   recursos: { eyebrow: 'Biblioteca', title: 'Guías para pacientes', description: 'Revisa el documento completo antes de publicarlo. Puedes retirar una guía de la biblioteca pública en cualquier momento.' },
   testimonios: { eyebrow: 'Experiencias reales', title: 'Testimonios de pacientes', description: 'Agrega capturas de reseñas de Google, revisa su vista previa y publícalas en la portada.' },
@@ -238,6 +247,10 @@ function DoctorDashboard() {
   const [postCategory, setPostCategory] = useState<BlogPost['category']>('Cuidados');
   const [postExcerpt, setPostExcerpt] = useState('');
   const [postContent, setPostContent] = useState('');
+  const [postCoverImage, setPostCoverImage] = useState('');
+  const [postCoverAlt, setPostCoverAlt] = useState('');
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [coverFeedback, setCoverFeedback] = useState('');
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [previewPost, setPreviewPost] = useState<BlogPost | null>(null);
   const [postToDelete, setPostToDelete] = useState<BlogPost | null>(null);
@@ -355,7 +368,7 @@ function DoctorDashboard() {
   }, [hasUnsavedChanges]);
   function resetPostEditor() {
     editingBaseline.current = null;
-    setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCategory('Cuidados'); setPostDirty(false); setPostMessage(''); setRestoredArticle(null);
+    setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setPostCategory('Cuidados'); setPostDirty(false); setPostMessage(''); setRestoredArticle(null);
   }
   function discardPost() {
     if (postSaving.current) return false;
@@ -503,13 +516,21 @@ function DoctorDashboard() {
         }
       }
       const slug = postSlug.trim() || postTitle.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const content = { title: postTitle.trim(), slug, category: postCategory, excerpt: postExcerpt.trim() || text.slice(0, 140), content: postContent };
+      const content = {
+        title: postTitle.trim(),
+        slug,
+        category: postCategory,
+        excerpt: postExcerpt.trim() || text.slice(0, 140),
+        content: postContent,
+        coverImage: postCoverImage || undefined,
+        coverAlt: postCoverAlt.trim() || undefined,
+      };
       const saved = editingPostId ? await updateBlogPost(editingPostId, content) : await addBlogPost({ ...content, author: doctorUser?.nombre || 'Profesional CADO', readTime: '2 min de lectura', published: false });
       if (!saved) { setPostMessage('No se pudo guardar. Tu texto continúa en el editor.'); return; }
       const cleaned = !syncedCopy || keepOffline(current => clearSyncedArticle(current, syncedCopy));
       editingBaseline.current = null;
       setRestoredArticle(null);
-      setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCategory('Cuidados'); setPostDirty(false);
+      setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setPostCategory('Cuidados'); setPostDirty(false);
       setPostMessage(cleaned ? 'Artículo guardado.' : 'Artículo guardado en el servidor. El navegador no pudo borrar la copia local.');
     } catch { setPostMessage('No se pudo verificar el artículo. Tu borrador sigue disponible.'); }
     finally { postSaving.current = false; setPostBusy(false); }
@@ -560,8 +581,30 @@ function DoctorDashboard() {
   function editPost(post: BlogPost) {
     if (!discardPost()) return;
     editingBaseline.current = articleVersion(post);
-    setEditingPostId(post.id); setPostTitle(post.title); setPostSlug(post.slug); setPostCategory(post.category); setPostExcerpt(post.excerpt); setPostContent(post.content); setPostDirty(false);
+    setEditingPostId(post.id); setPostTitle(post.title); setPostSlug(post.slug); setPostCategory(post.category); setPostExcerpt(post.excerpt); setPostContent(post.content); setPostCoverImage(post.coverImage || ''); setPostCoverAlt(post.coverAlt || ''); setCoverFeedback(''); setPostDirty(false);
     window.scrollTo({ top: 300, behavior: 'smooth' });
+  }
+  async function handleUploadCoverImage(file: File | undefined) {
+    if (!file || coverBusy) return;
+    setCoverBusy(true);
+    setCoverFeedback('Comprimiendo portada a WebP…');
+    try {
+      const form = new FormData();
+      form.set('imagen', file);
+      form.set('alt', postCoverAlt.trim());
+      const res = await fetch('/api/blog/imagen', { method: 'POST', body: form });
+      const result = await res.json();
+      if (!res.ok || !result.ok || !result.url) {
+        throw new Error(result.error || 'No se pudo comprimir la portada.');
+      }
+      setPostCoverImage(result.url);
+      setPostDirty(true);
+      setCoverFeedback(`Comprimida a WebP (${formatBytes(result.originalBytes)} → ${formatBytes(result.compressedBytes)} · -${result.savedPercent} %).`);
+    } catch (error) {
+      setCoverFeedback(error instanceof Error ? error.message : 'No se pudo subir la imagen.');
+    } finally {
+      setCoverBusy(false);
+    }
   }
   async function mutatePost(action: () => Promise<boolean>) {
     if (postSaving.current) return;
@@ -1009,9 +1052,11 @@ function DoctorDashboard() {
               {appointmentsLoading ? 'Reintentando historial…' : 'Reintentar historial'}
             </button>
           </div>}
-          {appointmentsLoading && <p role="status" className="text-sm text-[#766C75]">
-            {appointments.length ? 'Actualizando historial…' : 'Cargando historial…'}
-          </p>}
+          {appointmentsLoading && appointments.length === 0 && (section === 'resumen' || section === 'orientaciones' || section === 'derivaciones') && (
+            <p role="status" className="text-sm text-[#766C75]">
+              Cargando historial…
+            </p>
+          )}
           {section === 'resumen' && (
             <div className="space-y-8">
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -1762,6 +1807,7 @@ function DoctorDashboard() {
           {/* SECCIÓN 5: GESTOR DE CONTENIDOS DEL BLOG                        */}
           {/* =============================================================== */}
           {section === 'testimonios' && <TestimonialManager key={doctorUser?.id} />}
+          {section === 'faq' && <FaqManager />}
           {section === 'recursos' && <section className="material-card-tonal rounded-3xl p-6 sm:p-8"><GuideLibrary admin /></section>}
           {section === 'contenidos' && (
             <div className="grid gap-8 xl:grid-cols-[1.3fr_1fr]">
@@ -1820,6 +1866,51 @@ function DoctorDashboard() {
                   />
                 </label>
 
+                <div className="space-y-2 rounded-2xl border border-[#E2E7E7] bg-white p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-[#513D49]">
+                      Imagen de portada (opcional · compresión automática WebP)
+                    </p>
+                    {postCoverImage && (
+                      <button
+                        type="button"
+                        onClick={() => { setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setPostDirty(true); }}
+                        className="text-[11px] font-semibold text-red-600 hover:underline"
+                      >
+                        Quitar portada
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      disabled={postBusy || coverBusy}
+                      aria-label="Subir imagen de portada del artículo"
+                      onChange={(e) => void handleUploadCoverImage(e.target.files?.[0])}
+                      className="text-xs text-[#513D49] file:mr-2 file:rounded-lg file:border-0 file:bg-[#A14B92] file:px-3 file:py-1.5 file:text-xs font-semibold file:text-white hover:file:bg-[#8A3D7D]"
+                    />
+                    <input
+                      type="text"
+                      value={postCoverAlt}
+                      onChange={(e) => { setPostCoverAlt(e.target.value); setPostDirty(true); }}
+                      maxLength={240}
+                      placeholder="Texto alternativo de la portada (SEO/accesibilidad)"
+                      className="w-full rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs outline-none focus:border-[#A14B92]"
+                    />
+                  </div>
+                  {coverFeedback && <p role="status" className="text-[11px] font-medium text-emerald-800">{coverFeedback}</p>}
+                  {postCoverImage && (
+                    <img
+                      src={postCoverImage}
+                      alt={postCoverAlt || postTitle || 'Vista previa de portada'}
+                      width={640}
+                      height={360}
+                      className="mt-2 max-h-48 w-full rounded-xl border border-[#E2E7E7] object-cover"
+                    />
+                  )}
+                </div>
+
                 <div className="space-y-2">
                   <p id="article-content-label" className="text-xs font-semibold text-[#513D49]">Cuerpo del artículo</p>
                   <RichTextEditor value={postContent} onChange={(value) => { setPostContent(value); setPostDirty(true); }} disabled={postBusy} />
@@ -1843,7 +1934,7 @@ function DoctorDashboard() {
                 <div className="flex flex-wrap justify-end gap-3 pt-2">
                   {hasUnsavedChanges && <button type="button" disabled={postBusy} className="btn-cado-secondary px-4 text-xs"
                     onClick={saveLocalArticle}>Guardar en este dispositivo</button>}
-                  <button type="button" disabled={postBusy || !postTitle.trim()} onClick={() => setPreviewPost({ id: editingPostId || 'preview', title: postTitle, slug: postSlug, category: postCategory, excerpt: postExcerpt, content: postContent, author: doctorUser?.nombre || '', readTime: '', date: '', published: false })} className="btn-cado-secondary rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-60">Previsualizar cambios</button>
+                  <button type="button" disabled={postBusy || !postTitle.trim()} onClick={() => setPreviewPost({ id: editingPostId || 'preview', title: postTitle, slug: postSlug, category: postCategory, excerpt: postExcerpt, content: postContent, coverImage: postCoverImage || undefined, coverAlt: postCoverAlt.trim() || undefined, author: doctorUser?.nombre || '', readTime: '', date: '', published: false })} className="btn-cado-secondary rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-60">Previsualizar cambios</button>
                   {(editingPostId || hasUnsavedChanges) && (
                     <button
                       type="button"
