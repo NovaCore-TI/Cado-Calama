@@ -119,3 +119,41 @@ test('Quitar un bloque lo muestra difuminado y con "Quitando bloque…" hasta qu
   assert.equal(nodes(tree).filter(node => node.props?.['aria-busy'] === true).length, 0);
   assert.doesNotMatch(label(tree), /Quitando/);
 });
+
+test('Agregar hora manual acepta cualquier hora válida y avisa junto al botón si no se puede', async () => {
+  const date = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  let release;
+  const saved = [];
+  const render = dashboard(async (slot) => {
+    saved.push(slot);
+    return new Promise(resolve => { release = resolve; });
+  }, { availableSlots: [`${date}|19:00`] });
+  nodes(render()).find(node => node.type === 'button' && label(node) === 'Disponibilidad').props.onClick();
+  const input = () => nodes(render()).find(node => node.type === 'input' && node.props.id === `hora-manual-${date}`);
+  const agregar = () => nodes(render()).find(node => node.type === 'button' && label(node) === 'Agregar');
+  assert.ok(input(), 'cada día tiene un campo de hora libre');
+  assert.equal(input().props.step, 300);
+
+  for (const [time, message] of [
+    ['19:07', /pasos de 5 minutos/],
+    ['19:10', /Se cruza con el bloque de las 19:00/],
+    ['19:00', /ya está habilitado/],
+  ]) {
+    input().props.onChange({ target: { value: time } });
+    await agregar().props.onClick();
+    assert.equal(saved.length, 0, `no se guarda ${time}`);
+    const alert = nodes(render()).find(node => node.props?.role === 'alert');
+    assert.ok(alert, `muestra el aviso junto al botón para ${time}`);
+    assert.match(label(alert), message);
+  }
+
+  input().props.onChange({ target: { value: '10:05' } });
+  assert.equal(nodes(render()).some(node => node.props?.role === 'alert'), false, 'escribir otra hora borra el aviso');
+  const pending = agregar().props.onClick();
+  assert.deepEqual(saved, [`${date}|10:05`], 'una hora de la mañana fuera de la grilla estándar se guarda');
+  assert.match(label(render()), /Agregando…/);
+  release(true);
+  await pending;
+  assert.doesNotMatch(label(render()), /Agregando…/);
+  assert.equal(input().props.value, '', 'el campo se limpia al guardar');
+});
