@@ -88,3 +88,34 @@ test('Habilitar never removes an existing block or offers a blocked date or acti
     assert.match(label(render()), message);
   }
 });
+
+test('Quitar un bloque lo muestra difuminado y con "Quitando bloque…" hasta que el servidor confirma', async () => {
+  const date = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  let release;
+  const saved = [];
+  const render = dashboard(async (slot) => {
+    saved.push(slot);
+    return new Promise(resolve => { release = resolve; });
+  }, { availableSlots: [`${date}|19:00`, `${date}|19:15`] });
+  nodes(render()).find(node => node.type === 'button' && label(node) === 'Disponibilidad').props.onClick();
+  let tree = render();
+  const quitar = nodes(tree).filter(node => node.type === 'button' && /Quitar este bloque/.test(label(node)));
+  assert.equal(quitar.length, 2);
+  const pending = quitar[0].props.onClick();
+  assert.deepEqual(saved, [`${date}|19:00`]);
+
+  tree = render();
+  const busyCards = nodes(tree).filter(node => node.type === 'div' && node.props['aria-busy'] === true);
+  assert.equal(busyCards.length, 1, 'solo el bloque que se quita queda marcado como ocupado');
+  assert.match(label(busyCards[0]), /19:00/);
+  assert.match(label(busyCards[0]), /Quitando bloque…/);
+  assert.ok(nodes(busyCards[0]).some(node => /blur/.test(node.props?.className || '')), 'el contenido se difumina');
+  assert.equal(nodes(tree).filter(node => node.type === 'button' && /Quitar este bloque/.test(label(node))).length, 1);
+  assert.match(label(tree), /Quitando…/, 'el botón "Quitar libres" del día también avisa');
+
+  release(true);
+  await pending;
+  tree = render();
+  assert.equal(nodes(tree).filter(node => node.props?.['aria-busy'] === true).length, 0);
+  assert.doesNotMatch(label(tree), /Quitando/);
+});

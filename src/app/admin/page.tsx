@@ -30,6 +30,7 @@ import {
   FileText,
   HelpCircle,
   LayoutDashboard,
+  Loader2,
   LogOut,
   MessageCircle,
   Phone,
@@ -635,11 +636,15 @@ function DoctorDashboard() {
   const agendaRunning = useRef(false);
   const [agendaBusy, setAgendaBusy] = useState(false);
   const [agendaMessage, setAgendaMessage] = useState('');
+  // Bloques (fecha|hora) que se están guardando ahora: el tablero los muestra difuminados
+  // y con "Quitando…" hasta que el servidor confirma y la agenda se recarga.
+  const [pendingAgendaSlots, setPendingAgendaSlots] = useState<string[]>([]);
   async function saveAgenda(slots: string[], save = toggleSlotAvailability) {
     if (agendaRunning.current) return false;
     agendaRunning.current = true;
     const owner = currentDoctorId.current;
     setAgendaBusy(true);
+    setPendingAgendaSlots(slots);
     setAgendaMessage('Guardando cambios de agenda…');
     try {
       const result = await saveSlotBatch(slots, async (slot) => {
@@ -652,6 +657,7 @@ function DoctorDashboard() {
     } finally {
       agendaRunning.current = false;
       setAgendaBusy(false);
+      setPendingAgendaSlots([]);
     }
   }
   async function handleGenerateCalamaEveningSlots() {
@@ -1670,17 +1676,25 @@ function DoctorDashboard() {
                               )}
 
                               {/* BOTÓN QUITAR TODOS LOS LIBRES DE ESTE DÍA */}
-                              {dayItem.freeTimes.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleClearDateSlots(dayItem.date)}
-                                  className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 transition"
-                                  title="Quitar todos los bloques disponibles de esta fecha"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                  <span>Quitar libres</span>
-                                </button>
-                              )}
+                              {dayItem.freeTimes.length > 0 && (() => {
+                                const clearingDay = dayItem.freeTimes.some((t) =>
+                                  pendingAgendaSlots.includes(`${dayItem.date}|${t}`),
+                                );
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleClearDateSlots(dayItem.date)}
+                                    aria-busy={clearingDay}
+                                    className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 transition disabled:cursor-wait"
+                                    title="Quitar todos los bloques disponibles de esta fecha"
+                                  >
+                                    {clearingDay
+                                      ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
+                                      : <Trash2 className="h-3 w-3" />}
+                                    <span>{clearingDay ? 'Quitando…' : 'Quitar libres'}</span>
+                                  </button>
+                                );
+                              })()}
                             </div>
                           </div>
 
@@ -1729,11 +1743,23 @@ function DoctorDashboard() {
                                 ))}
 
                                 {/* BLOQUES LIBRES PARA RESERVA PÚBLICA */}
-                                {dayItem.freeTimes.map((timeStr) => (
+                                {dayItem.freeTimes.map((timeStr) => {
+                                  const removing = pendingAgendaSlots.includes(`${dayItem.date}|${timeStr}`);
+                                  return (
                                   <div
                                     key={timeStr}
-                                    className="group flex flex-col justify-between rounded-xl border border-[#E2E7E7] bg-white p-3 hover:border-[#A14B92] hover:shadow-sm transition space-y-2"
+                                    aria-busy={removing}
+                                    className={`group flex flex-col justify-between rounded-xl border p-3 transition duration-300 space-y-2 ${
+                                      removing
+                                        ? 'border-red-200 bg-red-50/40 cursor-wait'
+                                        : 'border-[#E2E7E7] bg-white hover:border-[#A14B92] hover:shadow-sm'
+                                    }`}
                                   >
+                                    <div
+                                      className={`space-y-2 transition duration-300 ${
+                                        removing ? 'opacity-60 blur-[1px] motion-safe:animate-pulse' : ''
+                                      }`}
+                                    >
                                     <div className="flex items-center justify-between">
                                       <span className="font-mono text-xs font-bold text-[#513D49]">
                                         🕒 {timeStr} hrs
@@ -1742,21 +1768,36 @@ function DoctorDashboard() {
                                         Disponible
                                       </span>
                                     </div>
-                                    <span className="text-[11px] text-[#766C75]">
+                                    <span className="block text-[11px] text-[#766C75]">
                                       Orientación virtual (15 min)
                                     </span>
+                                    </div>
                                     <button
                                       type="button"
                                       onClick={() =>
                                         saveAgenda([`${dayItem.date}|${timeStr}`])
                                       }
-                                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 hover:text-red-800 hover:underline pt-1 border-t border-gray-100"
+                                      className={`inline-flex items-center gap-1 text-[11px] font-semibold pt-1 border-t border-gray-100 ${
+                                        removing
+                                          ? 'text-red-700 cursor-wait'
+                                          : 'text-red-600 hover:text-red-800 hover:underline'
+                                      }`}
                                     >
-                                      <span>Quitar este bloque</span>
-                                      <span>×</span>
+                                      {removing ? (
+                                        <>
+                                          <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
+                                          <span>Quitando bloque…</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <span>Quitar este bloque</span>
+                                          <span aria-hidden="true">×</span>
+                                        </>
+                                      )}
                                     </button>
                                   </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             )}
 
