@@ -11,17 +11,13 @@ export const Footer = () => <footer className="mt-auto border-t border-[#3D2C37]
       <div className="space-y-4 text-xs">
         <h2 className="font-bold uppercase tracking-wider text-[#E2E7E7]">Ubicación y atención</h2>
         <a href={CLINIC.directionsUrl} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 leading-6 hover:underline"><MapPin className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />{CLINIC.address}<span className="sr-only"> (Google Maps, abre otra pestaña)</span></a>
-        <div className="space-y-2">
-          <iframe
-            title="Mini mapa de CADO en Vivar 1580, Calama"
-            src={CLINIC.mapEmbedUrl}
-            width="320"
-            height="160"
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-            className="h-40 w-full rounded-2xl border border-white/20 bg-white"
-          />
-          <a href={CLINIC.mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-block font-semibold underline underline-offset-4">Ver en Google Maps<span className="sr-only"> (abre otra pestaña)</span></a>
+        <div className="rounded-2xl border border-white/15 bg-black/15 p-3.5 space-y-2">
+          <p className="font-semibold text-white">Edificio Espacio Parque · Calama</p>
+          <p className="text-[11px] leading-5 text-gray-200">Sector céntrico, frente a Parque El Loa.</p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            <a href={CLINIC.mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-block font-semibold underline underline-offset-4">Ver en Google Maps<span className="sr-only"> (abre otra pestaña)</span></a>
+            <Link href="/contacto" className="inline-block font-semibold underline underline-offset-4">Ver mapa interactivo</Link>
+          </div>
         </div>
         <p className="flex items-start gap-2 leading-6"><Clock className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />Consultas presenciales coordinadas y urgencias.</p>
         <ul className="space-y-3">{CLINIC.phones.map((phone, i) => <li key={phone.number}><a href={whatsappUrl(undefined, phone.number)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 hover:underline"><WhatsAppIcon className="h-4 w-4" />{phone.name} · {phone.display}{i === 0 && <span className="sr-only"> · Contacto prioritario</span>}</a></li>)}</ul>

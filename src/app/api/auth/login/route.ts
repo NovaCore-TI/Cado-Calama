@@ -1,13 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
-import { AccessError, accessFailure, checkSameOrigin, DOCTOR_COOKIE, privateJson, verifyDoctorToken, issueProfessionalSession, SESSION_SECONDS } from "@/lib/doctor-auth";
+import { AccessError, accessFailure, checkSameOrigin, DOCTOR_COOKIE, isSecureRequest, privateJson, readJsonBody, verifyDoctorToken, issueProfessionalSession, SESSION_SECONDS } from "@/lib/doctor-auth";
 import { getServerDatabase } from "@/lib/server-db";
 import { loginLimitKeys } from "@/lib/login-limits";
 
 export async function POST(request: NextRequest) {
   try {
     checkSameOrigin(request);
-    const body = await request.json();
+    const body = await readJsonBody<{ email?: unknown; password?: unknown }>(request);
     if (typeof body.email !== "string" || body.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email) || typeof body.password !== "string" || !body.password || body.password.length > 1024)
       throw new AccessError(400, "Revisa el correo y contraseña.");
     const email = body.email.trim().toLowerCase();
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     if (completed.error) throw new AccessError(503, "No se pudo completar el acceso.");
     const response = privateJson({ ok: true, doctor, session: { access_token: data.session.access_token, refresh_token: data.session.refresh_token } });
     response.cookies.set(DOCTOR_COOKIE, issueProfessionalSession(data.session.access_token), {
-      httpOnly: true, secure: new URL(request.url).protocol === "https:", sameSite: "lax", path: "/", maxAge: SESSION_SECONDS,
+      httpOnly: true, secure: isSecureRequest(request), sameSite: "lax", path: "/", maxAge: SESSION_SECONDS,
     });
     return response;
   } catch (error) { return accessFailure(error); }

@@ -6,10 +6,13 @@ import {
   accessFailure,
   AccessError,
   checkSameOrigin,
+  isSecureRequest,
   privateJson,
+  readJsonBody,
   requireDoctor,
   signBookingAttempt,
 } from "@/lib/doctor-auth";
+import { enforcePublicRateLimit } from "@/lib/rate-limit";
 import {
   DRAFT_COOKIE,
   managementToken,
@@ -20,6 +23,7 @@ import {
 import { futureChileSlot, validContact } from "@/lib/booking-validation";
 import { synchronizeAppointment } from "@/lib/calendar-sync";
 import { readDoctorRecords } from "@/lib/doctor-records";
+import { parseClinicalPageOptions } from "@/lib/request-body";
 
 function bookingAttemptToken(request: NextRequest) {
   const attempt = request.headers.get("x-booking-attempt");
@@ -39,7 +43,12 @@ async function readBookingAttempt(token: string) {
   return data;
 }
 
-function bookingResponse(data: Record<string, unknown>, token: string, status: number) {
+function bookingResponse(
+  data: Record<string, unknown>,
+  token: string,
+  status: number,
+  secure = false,
+) {
   const response = privateJson({
     ok: true,
     syncedToSupabase: true,
@@ -47,6 +56,8 @@ function bookingResponse(data: Record<string, unknown>, token: string, status: n
   }, status);
   if (status === 201) response.cookies.set(DRAFT_COOKIE, "", {
     httpOnly: true,
+    secure,
+    sameSite: "strict",
     path: "/",
     maxAge: 0,
   });
@@ -105,7 +116,8 @@ export async function GET(request: NextRequest) {
     }
     // A short code is a display reference, never an authorization credential.
     const { doctor } = await requireDoctor(request);
-    const data = await readDoctorRecords(doctor.id, "orientaciones", code);
+    const page = parseClinicalPageOptions(request.nextUrl.searchParams);
+    const data = await readDoctorRecords(doctor.id, "orientaciones", code, page);
     return privateJson({ ok: true, data });
   } catch (error) {
     return accessFailure(error);
@@ -119,11 +131,8 @@ export async function POST(request: NextRequest) {
       const booking = await readBookingAttempt(attemptToken);
       if (booking) return bookingResponse(booking, attemptToken, 200);
     }
-    const body = await request.json();
+    const body = await readJsonBody(request);
     if (
-      !body ||
-      typeof body !== "object" ||
-      Array.isArray(body) ||
       "rut" in body ||
       "RUT" in body
     )
@@ -141,6 +150,7 @@ export async function POST(request: NextRequest) {
         400,
         "Revisa tus datos y selecciona un bloque virtual futuro.",
       );
+    await enforcePublicRateLimit(request, "orientaciones", 10, 600);
     let questionnaire;
     try {
       questionnaire = await verifyQuestionnaireDraft(request, body.cuestionarioId);
@@ -151,7 +161,7 @@ export async function POST(request: NextRequest) {
       }
       throw error;
     }
-    const rawComfort = body.comfortProfile || {};
+    const rawComfort = (body.comfortProfile || {}) as Record<string, unknown>;
     if (
       typeof rawComfort !== "object" ||
       Array.isArray(rawComfort) ||
@@ -160,7 +170,7 @@ export async function POST(request: NextRequest) {
       throw new AccessError(400, "Preferencias inválidas.");
     const comfort = {
       tes: parseTesPreferences(rawComfort.tes),
-      anxietyLevel: ["tranquilo", "nervioso", "fobia", "no_responde"].includes(
+      anxietyLevel: typeof rawComfort.anxietyLevel === "string" && ["tranquilo", "nervioso", "fobia", "no_responde"].includes(
         rawComfort.anxietyLevel,
       )
         ? rawComfort.anxietyLevel
@@ -201,7 +211,7 @@ export async function POST(request: NextRequest) {
     }
     // External availability cannot delay or turn a committed reservation into an error.
     scheduleSync(data.id);
-    return bookingResponse(data, token, 201);
+    return bookingResponse(data, token, 201, isSecureRequest(request));
   } catch (error) {
     return accessFailure(error);
   }
@@ -209,7 +219,7 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     checkSameOrigin(request);
-    const body = await request.json();
+    const body = await readJsonBody(request);
     let token: string | null = null;
     let doctorId: string | null = null;
     if (body.tokenGestion || request.headers.has("x-management-token"))
@@ -225,7 +235,7 @@ export async function PATCH(request: NextRequest) {
       !futureChileSlot(body.nuevaFecha, body.nuevaHora)
     )
       throw new AccessError(400, "Selecciona un bloque virtual futuro.");
-    if (!doctorId && !["cancelar", "reprogramar"].includes(body.action))
+    if (!doctorId && (typeof body.action !== "string" || !["cancelar", "reprogramar"].includes(body.action)))
       throw new AccessError(403, "Acción no autorizada.");
     const { data, error } = await getServerDatabase().rpc(
       "manage_orientation",

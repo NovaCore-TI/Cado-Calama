@@ -2,6 +2,7 @@ import "server-only";
 import PDFDocument from "pdfkit";
 import fs from "node:fs";
 import path from "node:path";
+import { CLINIC } from "./clinic";
 
 const fontCache = new Map<string, Buffer>();
 function loadFont(name: string): Buffer {
@@ -40,7 +41,7 @@ export async function generateGuidePdf(guide: GuideDocument): Promise<{ bytes: B
   const text = (tag: string, value: string, size: number, bold = false) => {
     doc.font(bold ? "Heading" : "Body").fontSize(size).fillColor(bold ? "#513D49" : "#493F47");
     const height = doc.heightOfString(value + " ", { width: 499, lineGap: 4 });
-    if (doc.y + height > 745) doc.addPage();
+    if (doc.y > 52 && doc.y + height > 745) doc.addPage();
     const marked = doc.markStructureContent(tag);
     doc.text(value + " ", { width: 499, lineGap: 4 });
     doc.endMarkedContent();
@@ -57,7 +58,7 @@ export async function generateGuidePdf(guide: GuideDocument): Promise<{ bytes: B
     text("H2", section.heading, 12, true);
     for (const point of section.points) text("P", point, 10);
   }
-  text("P", "Contacto CADO · Dr. Javier Beiza: +56 9 4465 7815. Vivar #1580, oficina 203, Calama.", 10, true);
+  text("P", `Contacto CADO · ${CLINIC.phones[0].name}: ${CLINIC.phones[0].display}. ${CLINIC.address}.`, 10, true);
   text("P", "Material educativo. No sustituye la evaluación presencial ni las indicaciones individuales de tu profesional.", 9);
   root.end();
   const range = doc.bufferedPageRange();

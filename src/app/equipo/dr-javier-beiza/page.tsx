@@ -73,7 +73,7 @@ export default function JavierPage() {
         description: 'Más de 13 años de trayectoria clínica. Atención a pacientes con miedo dental, urgencias y exodoncias en Calama.',
         worksFor: { '@id': `${SITE_URL}/#clinica` },
         address: { '@type': 'PostalAddress', streetAddress: CLINIC.streetAddress, addressLocality: 'Calama', addressRegion: 'Antofagasta', addressCountry: 'CL' },
-        telephone: '+56944657815',
+        telephone: `+${CLINIC.phones[0].number}`,
       }) }} />
       {/* SECCIÓN HERO: PERFIL DEL PROFESIONAL */}
       <section className="relative overflow-hidden bg-[#F6F8F8] px-6 py-16 sm:py-24">
@@ -148,6 +148,7 @@ export default function JavierPage() {
                 alt="El Dr. Javier Beiza conversando amablemente con un paciente en el box de CADO"
                 width={800}
                 height={650}
+                sizes="(max-width: 1024px) 100vw, 45vw"
                 priority
                 className="aspect-[4/3] w-full object-cover transition-transform duration-500 hover:scale-[1.02]"
               />
@@ -212,6 +213,7 @@ export default function JavierPage() {
               alt="Tecnología digital CAD/CAM utilizada en la clínica CADO para impresiones y coronas de alta precisión"
               width={700}
               height={500}
+              sizes="(max-width: 1024px) 100vw, 45vw"
               className="aspect-[4/3] w-full object-cover"
             />
           </div>

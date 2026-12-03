@@ -37,7 +37,8 @@ test("A saved reservation can be recovered and replayed by its own attempt, with
     data: inbox.get(query.filters.find((filter) => filter[1] === "token_gestion")?.[2]) ?? null,
     error: null,
   }));
-  db.rpc = async (_name, args) => {
+  db.rpc = async (name, args) => {
+    if (name === "consume_rate_limit") return { data: { allowed: true, retry_after: 0 }, error: null };
     if (inbox.has(args.p_token)) return { data: null, error: { code: "23505" } };
     const data = { id: "fixture", codigo: args.p_code, nombre_paciente: args.p_name, token_gestion: args.p_token };
     inserts++;

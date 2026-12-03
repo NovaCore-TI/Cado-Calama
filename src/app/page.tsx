@@ -9,6 +9,8 @@ import { DentalinkLink } from '@/components/DentalinkLink';
 import { Testimonials } from '@/components/Testimonials';
 import { WhatsAppIcon } from '@/components/WhatsAppIcon';
 import { ScrollReveal } from '@/components/ScrollReveal';
+import { getServerDatabase } from '@/lib/server-db';
+import { TESTIMONIAL_FIELDS, type Testimonial } from '@/lib/testimonials';
 
 export const metadata: Metadata = {
   ...publicMetadata({
@@ -29,8 +31,24 @@ const services = [
   { badge: 'Acompañamiento emocional', title: 'Atención Especializada a Pacientes con Miedo', description: 'Para quienes postergan su salud por ansiedad o malas experiencias. Citas extendidas, pausas activas, videollamada previa (SAV) y el Pacto de la Mano Levantada.', image: '/brand/atencion-dental-cado-calama.webp', alt: 'El Dr. Javier Beiza conversa con un paciente en un ambiente tranquilo', href: JAVIER_PROFILE, link: 'Conoce al Dr. Javier Beiza y el método sin juicios' },
 ];
 
-export default function HomePage() {
+async function loadInitialTestimonials(): Promise<Testimonial[] | undefined> {
+  try {
+    const { data, error } = await getServerDatabase()
+      .from('testimonios')
+      .select(TESTIMONIAL_FIELDS)
+      .eq('publicado', true)
+      .order('created_at', { ascending: false })
+      .limit(60);
+    if (error || !Array.isArray(data)) return undefined;
+    return data as Testimonial[];
+  } catch {
+    return undefined;
+  }
+}
+
+export default async function HomePage() {
   preload('/fonts/cormorant-home-title.woff2', { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
+  const initialTestimonials = await loadInitialTestimonials();
   return <div id="cado-home" className="home-page bg-white text-[#513D49]">
     <ScrollReveal rootId="cado-home" />
     <section className="relative border-b border-[#E2E7E7] bg-[#F6F8F8]">
@@ -67,7 +85,7 @@ export default function HomePage() {
       <div data-reveal className="relative mb-8"><Image src="/brand/escucha-clinica-cado-calama.webp" alt="Escucha y acompañamiento durante una consulta en CADO" width={900} height={650} sizes="(max-width: 1024px) 100vw, 45vw" className="aspect-[5/4] w-full rounded-[2.2rem] object-cover shadow-lg" /><blockquote className="material-card-tonal absolute -bottom-8 left-4 right-4 rounded-2xl p-5"><Quote className="h-5 w-5 text-[#A14B92]" aria-hidden="true" /><p className="mt-2 text-sm font-semibold">Más que dientes, cuidamos personas. Aliviar tu dolor es devolverte el bienestar.</p></blockquote></div>
       <div data-reveal className="space-y-6"><p className="section-eyebrow">Nuestro equipo en Calama</p><h2 className="font-title text-4xl font-semibold leading-tight sm:text-5xl">Un centro especializado en Calama para recuperar tu calidad de vida</h2><p className="leading-8">Vivir con dolor dental, articular o neural no es normal ni debe volverse parte de tu rutina. En CADO combinamos más de una década de experiencia clínica con tecnología digital y un equipo multidisciplinario que comprende las exigencias y ritmos de Calama. Aquí no existen diagnósticos apresurados ni juicios por el estado actual de tu boca: encontramos el origen exacto de tu molestia y te acompañamos paso a paso.</p><Link href="/equipo" className="btn-cado-secondary inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold">Conoce a nuestro equipo<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></div>
     </section>
-    <Testimonials />
+    <Testimonials initialItems={initialTestimonials} />
     <section className="px-6 py-16"><div data-reveal className="mx-auto material-card-tonal max-w-7xl rounded-[2rem] px-5 py-12 sm:px-12 sm:py-16"><div className="max-w-3xl space-y-5"><h2 className="font-title text-4xl font-semibold leading-tight sm:text-5xl">Dar el primer paso hacia tu alivio no tiene por qué ser difícil</h2><p className="leading-8">Si necesitas atención de urgencia, resolver un dolor orofacial persistente o deseas conocer cómo trabajamos antes de acudir a la clínica, estamos aquí para ayudarte.</p></div><div className="mt-8 flex flex-wrap items-start gap-4"><DentalinkLink label="Agendar Evaluación Presencial" compact primary /><Link href={TES_URL} className="btn-cado-secondary material-button text-sm font-semibold">Encuesta de Confort y SAV (Pacientes con Temor)</Link><a href={whatsappUrl('Hola CADO, necesito coordinar atención por una urgencia dental.')} target="_blank" rel="noopener noreferrer" className="material-button bg-emerald-800 text-sm font-semibold text-white hover:bg-emerald-900"><WhatsAppIcon className="h-5 w-5" />WhatsApp Urgencias CADO</a></div></div></section>
   </div>;
 }

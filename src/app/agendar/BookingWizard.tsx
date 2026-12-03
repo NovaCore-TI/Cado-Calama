@@ -7,16 +7,14 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  CalendarDays,
   CheckCircle2,
   Clock3,
-  MessageCircle,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
-  Video,
 } from 'lucide-react';
 import { useCado, type Appointment, type ComfortProfile, type QuestionnaireSubmission } from '@/context/CadoContext';
+import { RescheduleCalendar, type RescheduleSlot } from '@/components/RescheduleCalendar';
+import { BookingConfirmation } from '@/components/booking/BookingConfirmation';
 import { SavPayment } from '@/components/SavPayment';
 import { TesQuestions, TesSummary } from '@/components/TesPreferences';
 import type { TesPreferences } from '@/lib/tes-preferences';
@@ -100,10 +98,25 @@ const pastExperienceOptions = [
   'Prefiero no responder',
 ];
 
+const painSensitivityOptions = [
+  'Prefiero no responder',
+  'Baja sensibilidad / sin molestias previas',
+  'Sensibilidad moderada (frío o presión)',
+  'Alta sensibilidad; avisar antes de cada paso',
+];
+
+const communicationOptions = [
+  'Prefiero no responder',
+  'Explicación paso a paso con lenguaje sencillo',
+  'Solo lo esencial y sin detalles técnicos',
+  'Ver los instrumentos antes de comenzar',
+];
+
 export default function BookingWizard({ initialStep, today }: { initialStep: 2 | 3; today: string }) {
   const {
     availableSlots,
     supabaseStatus,
+    refreshSupabaseData,
     blockedDates,
     addAppointment,
     activeComfortProfile,
@@ -125,8 +138,8 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
   const [reason, setReason] = useState(activeQuestionnaire?.reason || '');
   const [feeling, setFeeling] = useState<string>(activeQuestionnaire?.feeling || 'nervioso');
   const [previousExp, setPreviousExp] = useState(activeQuestionnaire?.previousExperience || 'Prefiero no responder');
-  const [sensitivity, setSensitivity] = useState(activeQuestionnaire?.painSensitivity || 'Alta sensibilidad; avisar antes de cada paso');
-  const [communication, setCommunication] = useState(activeQuestionnaire?.communicationPreference || 'Explicación paso a paso con lenguaje sencillo');
+  const [sensitivity, setSensitivity] = useState(activeQuestionnaire?.painSensitivity || 'Prefiero no responder');
+  const [communication, setCommunication] = useState(activeQuestionnaire?.communicationPreference || 'Prefiero no responder');
   const [questionnaireConsent, setQuestionnaireConsent] = useState(false);
   const [isSkippingQuestionnaire, setIsSkippingQuestionnaire] = useState(!activeQuestionnaire);
   const [savedQuestionnaire, setSavedQuestionnaire] = useState<QuestionnaireSubmission | null>(null);
@@ -232,12 +245,23 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
     stepHeading.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [currentStep]);
 
+  const calendarSlots: RescheduleSlot[] = availableSlots
+    .map((slotKey) => {
+      const [fecha, hora] = slotKey.split('|');
+      return { fecha, hora, slotKey };
+    })
+    .filter(
+      (item) =>
+        item.fecha >= today &&
+        !blockedDates.includes(item.fecha) &&
+        /^\d{2}:\d{2}$/.test(item.hora),
+    )
+    .sort((a, b) => a.slotKey.localeCompare(b.slotKey));
+
   const validDate = date >= today && !blockedDates.includes(date);
-  const slots = availableSlots
-    .filter((value) => value.startsWith(`${date}|`))
-    .map((value) => value.split('|')[1])
-    .filter((value) => /^\d{2}:\d{2}$/.test(value))
-    .sort();
+  const slots = calendarSlots
+    .filter((item) => item.fecha === date)
+    .map((item) => item.hora);
 
   // Validación de Paso 1
   const canAdvanceQuestionnaire = reason.trim().length >= 3 && questionnaireConsent;
@@ -591,6 +615,40 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
                 </div>
               </div>
 
+              {/* Pregunta 4: Sensibilidad al dolor (opcional) */}
+              <div className="space-y-3 border-t border-[#E2E7E7] pt-6">
+                <label htmlFor="sav-sensitivity" className="block font-title text-2xl font-semibold text-[#513D49]">
+                  4. Sensibilidad al dolor o molestias previas (opcional)
+                </label>
+                <select
+                  id="sav-sensitivity"
+                  value={sensitivity}
+                  onChange={(e) => setSensitivity(e.target.value)}
+                  className="material-field text-sm"
+                >
+                  {painSensitivityOptions.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Pregunta 5: Preferencia de comunicación (opcional) */}
+              <div className="space-y-3 border-t border-[#E2E7E7] pt-6">
+                <label htmlFor="sav-communication" className="block font-title text-2xl font-semibold text-[#513D49]">
+                  5. ¿Cómo prefieres que te expliquemos durante la atención? (opcional)
+                </label>
+                <select
+                  id="sav-communication"
+                  value={communication}
+                  onChange={(e) => setCommunication(e.target.value)}
+                  className="material-field text-sm"
+                >
+                  {communicationOptions.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
+              </div>
+
               {/* Consentimiento Ley 19.628 */}
               <div className="rounded-2xl border border-[#E2E7E7] bg-[#F6F8F8] p-4">
                 <label className="flex cursor-pointer items-start gap-3 text-xs leading-relaxed text-[#513D49]">
@@ -691,63 +749,34 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
                 Horarios vespertinos adaptados a jornadas laborales y turnos de Calama.
               </p>
 
-              <div className="mt-5 grid gap-5 sm:grid-cols-2">
-                {/* Selector de Fecha */}
-                <label className="block text-xs font-semibold text-[#513D49]">
-                  Fecha de la sesión
-                  <input
-                    type="date"
-                    min={today}
-                    value={date}
-                    onChange={(e) => {
-                      setDate(e.target.value);
-                      setSlot('');
+              <div className="mt-5">
+                {supabaseStatus.connected === false && supabaseStatus.latencyMs > 0 ? (
+                  <p role="status" className="material-card-tonal rounded-xl p-4 text-sm">
+                    No pudimos consultar la agenda. Intenta nuevamente más tarde o coordina tu SAV por WhatsApp.
+                  </p>
+                ) : (
+                  <RescheduleCalendar
+                    slots={calendarSlots}
+                    value={slot ? `${date}|${slot}` : ''}
+                    onChange={(nextKey) => {
+                      if (!nextKey) {
+                        setSlot('');
+                        return;
+                      }
+                      const [nextDate, nextTime] = nextKey.split('|');
+                      setDate(nextDate);
+                      setSlot(nextTime);
                     }}
-                    className="mt-1.5 material-field text-sm font-normal"
+                    disabled={isSubmitting}
+                    loading={supabaseStatus.latencyMs === 0}
+                    onRefresh={() => void refreshSupabaseData()}
+                    title="Elige el día y horario de tu SAV"
+                    emptyDetail="Aún no hay horarios virtuales publicados. Puedes volver a consultar o escribirnos por WhatsApp."
+                    selectedTitle="Horario SAV seleccionado"
+                    footerNote="Tu horario se reserva al confirmar tus datos abajo."
                   />
-                </label>
-
-                {/* Resumen de fecha seleccionada */}
-                <div className="flex items-center gap-3 rounded-2xl bg-[#F6F8F8] p-4 text-xs">
-                  <CalendarDays className="h-5 w-5 text-[#A14B92]" aria-hidden="true" />
-                  <div>
-                    <strong className="block font-semibold text-[#513D49]">Fecha: {date}</strong>
-                    <span>{!supabaseStatus.connected ? 'Consultando disponibilidad de agenda' : validDate ? 'Bloques disponibles abajo' : 'Día no disponible'}</span>
-                  </div>
-                </div>
-              </div>
-
-              <fieldset className="mt-5 min-w-0 space-y-2">
-                <legend className="text-sm font-semibold">
-                  Bloques horarios disponibles (15 minutos)
-                </legend>
-                <p role="status" className={slots.length ? 'sr-only' : 'material-card-tonal rounded-xl p-4 text-sm'}>
-                  {slots.length
-                    ? slots.length + ' horarios disponibles para la fecha seleccionada.'
-                    : supabaseStatus.latencyMs === 0
-                      ? 'Consultando disponibilidad…'
-                      : supabaseStatus.connected === false
-                        ? 'No pudimos consultar la agenda. Intenta nuevamente más tarde o coordina tu SAV por WhatsApp.'
-                        : 'No hay bloques disponibles para esta fecha. Selecciona otro día en el calendario.'}
-                </p>
-                {slots.length > 0 && (
-                  <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3">
-                    {slots.map((time) => (
-                      <label key={time} className="material-option text-sm font-semibold">
-                        <input
-                          type="radio"
-                          name="sav-time"
-                          value={time}
-                          checked={slot === time}
-                          onChange={() => setSlot(time)}
-                          className="h-4 w-4 shrink-0 accent-cado-purple"
-                        />
-                        <span>{time}–{endTime(time)}</span>
-                      </label>
-                    ))}
-                  </div>
                 )}
-              </fieldset>
+              </div>
             </div>
 
             {/* Datos de contacto del paciente */}
@@ -897,108 +926,14 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
         {/* PASO 4: CONFIRMACIÓN FINAL CON ENLACE DE GOOGLE MEET              */}
         {/* ================================================================= */}
         {currentStep === 4 && createdAppointment && (
-          <div key="confirmation" className="cado-flow-enter material-card rounded-[2rem] p-7 sm:p-10 space-y-6 text-center max-w-2xl mx-auto">
-            <span className="cado-success-icon mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-[#10B981]/15 text-[#10B981] shadow-inner">
-              <CheckCircle2 className="h-9 w-9" aria-hidden="true" />
-            </span>
-
-            <div className="space-y-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#A14B92]">
-                Código de Cita: {createdAppointment.id}
-              </span>
-              <h2 ref={stepHeading} tabIndex={-1} className="font-title text-4xl font-semibold text-[#513D49]">
-                {createdAppointment.status === 'Cancelada' ? 'Tu SAV fue cancelada' : createdAppointment.status === 'Programada' ? '¡Tu SAV está reservada!' : 'Estado de tu SAV'}
-              </h2>
-              {createdAppointment.status === 'Programada' && <p className="text-sm text-[#513D49] max-w-md mx-auto">
-                {calendarStatus === 'Sincronizado' ? 'Tu evento de Google está sincronizado para' : 'La reserva está guardada. La videollamada y la notificación están pendientes para'}{' '}
-                <strong className="break-all text-[#A14B92]">{createdAppointment.email}</strong>.
-              </p>}
-            </div>
-
-            {/* Tarjeta de horario y enlace Meet */}
-            <p className="text-sm font-semibold">Estado de la sesión: {createdAppointment.status}</p>
-            <div className="rounded-2xl border border-[#E2E7E7] bg-[#F8EFF6] p-5 text-left space-y-3">
-              <div className="flex items-center justify-between text-xs border-b border-[#E2E7E7] pb-2">
-                <span className="font-semibold text-[#513D49]">Fecha y hora:</span>
-                <span className="font-bold text-[#A14B92]">
-                  {createdAppointment.date} a las {createdAppointment.time} hrs
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-xs border-b border-[#E2E7E7] pb-2">
-                <span className="font-semibold text-[#513D49]">Paciente:</span>
-                <span>{createdAppointment.patientName}</span>
-              </div>
-              {Object.values(createdAppointment.comfortProfile.tes ?? {}).some(Boolean) && <p className="text-xs font-semibold text-emerald-800">
-                Tus preferencias quedaron registradas con la reserva.
-              </p>}
-            </div>
-
-            {createdAppointment.status === 'Programada' && <SavPayment bookingCode={createdAppointment.id} />}
-
-            {/* Botones de Calendario: Google Calendar y Descarga .ics (RF-13 & RF-16) */}
-            {createdAppointment.status === 'Programada' && <div className="grid gap-2.5 sm:grid-cols-2 pt-2">
-                <a
-                  href={googleCalendarHref(createdAppointment.date, createdAppointment.time)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#B3BFBF] bg-white px-4 py-3 text-xs font-semibold text-[#513D49] hover:border-[#A14B92] hover:bg-[#F6F8F8] transition shadow-sm"
-                >
-                  <CalendarDays className="h-4 w-4 text-[#A14B92]" aria-hidden="true" />
-                  <span>Añadir a Google Calendar</span>
-                </a>
-              <button type="button" onClick={async () => {
-                try { const response=await fetch('/api/orientaciones/calendar',{headers:{'x-management-token':managementSecret}});if(!response.ok)throw Error();const url=URL.createObjectURL(await response.blob());const link=document.createElement('a');link.href=url;link.download='CADO_Orientacion.ics';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000); } catch {setErrorMsg('No se pudo descargar el calendario.');}
-              }} className="btn-cado-secondary rounded-xl px-4 py-3 text-xs font-semibold">Descargar calendario .ics</button>
-            </div>}
-
-            {/* Acceso a autogestión */}
-            <div className="pt-2 text-xs text-[#766C75]">
-              ¿Necesitas reprogramar o anular más adelante?{' '}
-              <Link
-                href={`/gestionar#token=${managementSecret}`}
-                className="font-semibold text-[#A14B92] hover:underline"
-              >
-                Gestionar o reprogramar mi orientación aquí
-              </Link>
-            </div>
-
-            {/* Botón directo a Google Meet */}
-            {createdAppointment.status === 'Programada' && createdAppointment.meetLink && (
-              <a
-                href={createdAppointment.meetLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-cado-primary flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-semibold shadow-md"
-              >
-                <Video className="h-4 w-4" aria-hidden="true" />
-                <span>Abrir enlace de videollamada en Google Meet</span>
-              </a>
-            )}
-
-            {/* Botón de contacto directo con WhatsApp */}
-            <div className="pt-2">
-              <a
-                href={`https://wa.me/56944657815?text=${encodeURIComponent(
-                  `Hola Dr. Javier Beiza, acabo de agendar la orientación telemática ${createdAppointment.id} para el día ${createdAppointment.date} a las ${createdAppointment.time} hrs.`
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-xs font-semibold text-[#8A3D7D] hover:underline"
-              >
-                <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                <span>Avisar al doctor por WhatsApp sobre esta reserva</span>
-              </a>
-            </div>
-
-            <div className="pt-4 border-t border-[#E2E7E7]">
-              <Link
-                href="/"
-                className="btn-cado-secondary inline-flex rounded-xl px-5 py-2.5 text-xs font-semibold"
-              >
-                Volver a la página principal
-              </Link>
-            </div>
-          </div>
+          <BookingConfirmation
+            appointment={createdAppointment}
+            calendarStatus={calendarStatus}
+            managementSecret={managementSecret}
+            googleCalendarHref={googleCalendarHref(createdAppointment.date, createdAppointment.time)}
+            onDownloadError={setErrorMsg}
+            headingRef={stepHeading}
+          />
         )}
       </div>
     </section>

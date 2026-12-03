@@ -25,7 +25,18 @@ export async function readGuides(admin = false): Promise<GuideDocument[]> {
   const { data, error } = await query;
   if (error) throw new AccessError(503, "No se pudo cargar la biblioteca. Intenta de nuevo.");
   return (data || []).filter((row): row is GuideDocument =>
-    typeof row.slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug) && Array.isArray(row.contenido),
+    typeof row.slug === "string" &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug) &&
+    typeof row.descripcion === "string" &&
+    Array.isArray(row.contenido) &&
+    row.contenido.every(
+      (section: unknown) =>
+        Boolean(section) &&
+        typeof section === "object" &&
+        typeof (section as { heading?: unknown }).heading === "string" &&
+        Array.isArray((section as { points?: unknown }).points) &&
+        (section as { points: unknown[] }).points.every((point) => typeof point === "string"),
+    ),
   ).map(guide => ({
     ...guide,
     descripcion: currentGuideAddress(guide.descripcion),

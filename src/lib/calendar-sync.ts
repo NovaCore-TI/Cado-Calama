@@ -9,7 +9,14 @@ import {
 } from "./google-calendar";
 
 // Durable pending state + lease: a failed/terminated request can be retried safely.
-export type SyncOutcome = { status: "synced" | "pending" | "skipped" };
+export const MAX_SYNC_ATTEMPTS = 12;
+export type SyncOutcome = { status: "synced" | "pending" | "skipped" | "exhausted" };
+
+function retryBackoffMs(attempts: number): number {
+  const minutes = Math.min(60, Math.pow(2, Math.max(0, attempts - 1)));
+  return minutes * 60_000;
+}
+
 export async function synchronizeAppointment(id: string): Promise<SyncOutcome> {
   const db = getServerDatabase();
   const lease = randomUUID();
@@ -27,6 +34,7 @@ export async function synchronizeAppointment(id: string): Promise<SyncOutcome> {
     .maybeSingle();
   if (error) throw error;
   if (!row) return { status: "skipped" };
+  let keepBackoffUntil: string | null = null;
   try {
     let result: {
       ok?: boolean;
@@ -70,13 +78,23 @@ export async function synchronizeAppointment(id: string): Promise<SyncOutcome> {
     const success = Boolean(result.ok &&
       (!("status" in result) || result.status === "Sincronizado") &&
       (row.estado_atencion !== "Programada" || (result.eventId && result.meetLink)));
+    const nextAttempts = (row.intentos_sync || 0) + 1;
+    const exhausted = !success && nextAttempts >= MAX_SYNC_ATTEMPTS;
+    const nextSyncState = success
+      ? "Sincronizado"
+      : exhausted
+        ? "Error_Permanente"
+        : "Pendiente_Reintento";
+    if (!success && !exhausted) {
+      keepBackoffUntil = new Date(Date.now() + retryBackoffMs(nextAttempts)).toISOString();
+    }
     const { data: updated, error: updateError } = await db
       .from("orientaciones_citas")
       .update({
-        estado_sync: success ? "Sincronizado" : "Pendiente_Reintento",
+        estado_sync: nextSyncState,
         calendar_event_id: result.eventId || row.calendar_event_id,
         meet_link: result.meetLink ?? row.meet_link ?? "",
-        intentos_sync: (row.intentos_sync || 0) + 1,
+        intentos_sync: nextAttempts,
       })
       .eq("id", id)
       .eq("sync_lease_id", lease)
@@ -86,28 +104,31 @@ export async function synchronizeAppointment(id: string): Promise<SyncOutcome> {
       .select("id")
       .maybeSingle();
     if (updateError) throw updateError;
-    if (!updated) return { status: "skipped" };
+    if (!updated) {
+      keepBackoffUntil = null;
+      return { status: "skipped" };
+    }
     if (!success) {
       try {
         const { error: auditError } = await db.from("logs_auditoria").insert({
           usuario_id: row.doctor_id,
-          accion: "REINTENTO_GOOGLE_PENDIENTE",
+          accion: exhausted ? "REINTENTO_GOOGLE_AGOTADO" : "REINTENTO_GOOGLE_PENDIENTE",
           entidad: "orientaciones_citas",
           entidad_id: row.id,
           detalle: JSON.stringify({
             estado: row.estado_atencion,
-            intento: (row.intentos_sync || 0) + 1,
+            intento: nextAttempts,
             motivo: providerThrew ? "proveedor_no_disponible" : "sincronizacion_no_completada",
           }),
         });
         if (auditError) console.warn("No se pudo registrar la incidencia de sincronización.");
       } catch { console.warn("No se pudo registrar la incidencia de sincronización."); }
     }
-    return { status: success ? "synced" : "pending" };
+    return { status: success ? "synced" : exhausted ? "exhausted" : "pending" };
   } finally {
     await db
       .from("orientaciones_citas")
-      .update({ sync_lock_until: null, sync_lease_id: null })
+      .update({ sync_lock_until: keepBackoffUntil, sync_lease_id: null })
       .eq("id", id)
       .eq("sync_lease_id", lease);
   }

@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
     const expected = request.cookies.get("cado_google_state")?.value || "";
     if (
       !expected ||
-      state.length !== expected.length ||
+      Buffer.byteLength(state) !== Buffer.byteLength(expected) ||
       !timingSafeEqual(Buffer.from(state), Buffer.from(expected))
     )
       throw new AccessError(
@@ -26,17 +26,24 @@ export async function GET(request: NextRequest) {
       doctor.id,
       origin + "/api/auth/google/callback",
     );
+    const clearCookie = {
+      httpOnly: true,
+      secure: origin.startsWith("https:"),
+      sameSite: "lax" as const,
+      path: "/api/auth/google/callback",
+      maxAge: 0,
+    };
     const response = NextResponse.redirect(
       origin + "/admin?google_success=true",
     );
-    response.cookies.set("cado_google_state", "", {
-      path: "/api/auth/google/callback",
-      maxAge: 0,
-    });
+    response.cookies.set("cado_google_state", "", clearCookie);
     return response;
   } catch (error) {
     const response = accessFailure(error);
     response.cookies.set("cado_google_state", "", {
+      httpOnly: true,
+      secure: origin.startsWith("https:"),
+      sameSite: "lax",
       path: "/api/auth/google/callback",
       maxAge: 0,
     });

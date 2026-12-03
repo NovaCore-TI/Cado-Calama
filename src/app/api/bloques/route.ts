@@ -6,6 +6,7 @@ import {
   privateJson,
   requireDoctor,
 } from "@/lib/doctor-auth";
+import { readJsonBody } from "@/lib/request-body";
 import {
   futureChileSlot,
   validDate,
@@ -46,23 +47,27 @@ export async function GET(request: NextRequest) {
         .gte("fecha", date || today)
         .lte("fecha", date || until)
         .eq("estado", "Disponible")
-        .not("doctor_id", "is", null),
+        .not("doctor_id", "is", null)
+        .limit(1000),
       db
         .from("orientaciones_citas")
         .select("fecha,hora")
         .gte("fecha", date || today)
         .lte("fecha", date || until)
-        .eq("estado_atencion", "Programada"),
+        .eq("estado_atencion", "Programada")
+        .limit(1000),
       db
         .from("fechas_bloqueadas")
         .select("fecha,doctor_id")
         .gte("fecha", date || today)
-        .lte("fecha", date || until),
+        .lte("fecha", date || until)
+        .limit(1000),
       db
         .from("doctores")
         .select("id")
         .eq("activo", true)
-        .not("auth_user_id", "is", null),
+        .not("auth_user_id", "is", null)
+        .limit(100),
     ]);
     if (blocks.error || appointments.error || blocked.error || doctors.error)
       throw new AccessError(503, "No se pudo comprobar la disponibilidad.");
@@ -114,9 +119,12 @@ export async function POST(request: NextRequest) {
   try {
     const { doctor } = await requireDoctor(request);
     const db = getServerDatabase();
-    const { fecha, horaInicio, estado = "Disponible" } = await request.json();
+    const { fecha, horaInicio, estado = "Disponible" } = await readJsonBody<{
+      fecha?: unknown; horaInicio?: unknown; estado?: unknown;
+    }>(request);
     if (
       !futureChileSlot(fecha, horaInicio) ||
+      typeof estado !== "string" ||
       !["Disponible", "Bloqueado"].includes(estado)
     )
       throw new AccessError(
@@ -141,7 +149,9 @@ export async function PATCH(request: NextRequest) {
   try {
     const { doctor } = await requireDoctor(request);
     const db = getServerDatabase();
-    const { fecha, bloqueada } = await request.json();
+    const { fecha, bloqueada } = await readJsonBody<{
+      fecha?: unknown; bloqueada?: unknown;
+    }>(request);
     if (!validDate(fecha) || typeof bloqueada !== "boolean")
       throw new AccessError(400, "Fecha o acción inválida.");
     const result = await db.rpc("set_date_block", {

@@ -1,18 +1,15 @@
 import { publicMetadata } from '@/lib/seo';
+import { CLINIC, whatsappUrl } from '@/lib/clinic';
 import { UrgencyContactLink } from '@/components/UrgencyContactLink';
 import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowRight,
-  ArrowUpRight,
-  Clock,
   HeartHandshake,
-  LifeBuoy,
   MapPin,
   MessageCircle,
   PhoneCall,
   ShieldAlert,
-  ShieldCheck,
   Zap,
 } from 'lucide-react';
 
@@ -71,7 +68,7 @@ export default function UrgenciasPage() {
       <section className="border-b border-[#E2E7E7] bg-[#FFF5F5] px-6 py-14 sm:py-20">
         <div className="mx-auto max-w-5xl space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-white px-3.5 py-1 text-xs font-bold text-red-700 shadow-sm">
-            <span className="h-2 w-2 rounded-full bg-red-600 animate-pulse" />
+            <span className="h-2 w-2 rounded-full bg-red-600 animate-pulse motion-reduce:animate-none" />
             <span>Asistencia Rápida y Triage de Urgencias · Calama</span>
           </div>
 
@@ -87,16 +84,16 @@ export default function UrgenciasPage() {
           <div className="flex flex-wrap gap-3.5 pt-2">
             <UrgencyContactLink
               channel="telefono"
-              href="tel:+56944657815"
+              href={`tel:+${CLINIC.phones[0].number}`}
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-red-600 px-7 py-3 text-sm font-bold text-white shadow-md transition hover:bg-red-700 active:scale-[0.98]"
             >
               <PhoneCall className="h-4 w-4" aria-hidden="true" />
-              <span>Llamar al Dr. Javier Beiza (+56 9 4465 7815)</span>
+              <span>Llamar al {CLINIC.phones[0].name} ({CLINIC.phones[0].display})</span>
             </UrgencyContactLink>
 
             <UrgencyContactLink
               channel="whatsapp"
-              href="https://wa.me/56944657815?text=URGENCIA%20DENTAL:%20Tengo%20un%20dolor%20agudo%20y%20necesito%20asistencia%20en%20Calama."
+              href={whatsappUrl('URGENCIA DENTAL: Tengo un dolor agudo y necesito asistencia en Calama.')}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-cado-secondary inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border-red-200 bg-white px-6 py-3 text-sm font-semibold text-red-800 hover:bg-red-50"
@@ -194,7 +191,7 @@ export default function UrgenciasPage() {
                 CADO Odontología en Calama
               </strong>
               <p className="mt-0.5 text-xs text-[#665D66]">
-                Vivar #1580, Edificio Espacio Parque, oficina 203. Coordinación previa de box por llamada o WhatsApp.
+                {CLINIC.address}. Coordinación previa de box por llamada o WhatsApp.
               </p>
             </div>
           </div>

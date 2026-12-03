@@ -3,12 +3,15 @@ import {
   accessFailure,
   checkSameOrigin,
   DOCTOR_COOKIE,
+  isSecureRequest,
   privateJson,
+  readProfessionalSession,
   requireDoctor,
   SESSION_SECONDS,
   verifyDoctorToken,
   issueProfessionalSession,
 } from "@/lib/doctor-auth";
+import { getServerDatabase } from "@/lib/server-db";
 
 export async function GET(request: NextRequest) {
   try {
@@ -32,7 +35,7 @@ export async function POST(request: NextRequest) {
     const response = privateJson({ ok: true, doctor });
     response.cookies.set(DOCTOR_COOKIE, issueProfessionalSession(token!), {
       httpOnly: true,
-      secure: new URL(request.url).protocol === "https:",
+      secure: isSecureRequest(request),
       sameSite: "lax",
       path: "/",
       maxAge: SESSION_SECONDS,
@@ -45,9 +48,16 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     checkSameOrigin(request);
+    try {
+      const jwt = readProfessionalSession(request.cookies.get(DOCTOR_COOKIE)?.value);
+      await getServerDatabase().auth.admin.signOut(jwt, "local");
+    } catch {
+      // Best-effort server revocation; always clear the browser cookie.
+    }
     const response = privateJson({ ok: true });
     response.cookies.set(DOCTOR_COOKIE, "", {
       httpOnly: true,
+      secure: isSecureRequest(request),
       sameSite: "lax",
       path: "/",
       maxAge: 0,

@@ -133,7 +133,7 @@ export function DoctorProfile({ profile }: { profile: Profile }) {
         <h2 className="font-title text-3xl font-semibold">{profile.technologyTitle}</h2>
         <p className="leading-7">{profile.technology}</p>
         <ProfileChecklist items={profile.technologyChecks} />
-        <a className="inline-block underline" href={CLINIC.directionsUrl}>{CLINIC.address}</a>
+        <a className="inline-block underline" href={CLINIC.directionsUrl} target="_blank" rel="noopener noreferrer">{CLINIC.address}<span className="sr-only"> (abre en Google Maps)</span></a>
       </div>
       <div className="material-card flex min-h-40 flex-col items-center justify-center gap-2 rounded-2xl p-4 text-center md:col-start-1 md:row-start-1 md:aspect-[4/3]">
         <ImageIcon className="h-8 w-8" aria-hidden="true" />

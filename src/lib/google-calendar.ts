@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { google, type calendar_v3 } from "googleapis";
 import { getServerDatabase } from "@/lib/server-db";
+import { CLINIC } from "@/lib/clinic";
 import {
   getDoctorGoogleCredentials,
   saveDoctorGoogleCredentials,
@@ -177,12 +178,9 @@ export async function createGoogleAppointmentEvent(params: {
                 comfortProfile?.companionAllowed
                   ? `• Asistirá con acompañante`
                   : null,
-                comfortProfile?.notes
-                  ? `• Notas adicionales: ${comfortProfile.notes}`
-                  : null,
                 ``,
                 `Enlace de autogestión/cancelación: ${APP_URL}/gestionar#token=${managementToken || ""}`,
-                `Vivar #1580 Of. 203, Calama`,
+                CLINIC.address,
               ]
                 .filter(Boolean)
                 .join("\n"),
@@ -195,12 +193,14 @@ export async function createGoogleAppointmentEvent(params: {
                 timeZone: "America/Santiago",
               },
               attendees: [
-                { email: patientEmail, displayName: patientName },
-                {
-                  email: doctorEmail,
-                  displayName: doctorName,
-                  responseStatus: "accepted",
-                },
+                ...(patientEmail ? [{ email: patientEmail, displayName: patientName }] : []),
+                ...(doctorEmail
+                  ? [{
+                      email: doctorEmail,
+                      displayName: doctorName,
+                      responseStatus: "accepted",
+                    }]
+                  : []),
               ],
               conferenceData: {
                 createRequest: {
@@ -259,31 +259,15 @@ export async function createGoogleAppointmentEvent(params: {
           status: createdEvent.id && officialMeetLink ? "Sincronizado" : "Pendiente_Reintento",
         };
       }
-    } catch (apiError: unknown) {
-      // RF-16: Resiliencia ante fallos externos de API - Registro en auditoría
-      const errMessage =
-        apiError instanceof Error ? apiError.message : String(apiError);
-      try {
-        await getServerDatabase()
-          .from("logs_auditoria")
-          .insert({
-            accion: "FALLO_SYNC_GOOGLE_CALENDAR",
-            entidad: "orientaciones_citas",
-            entidad_id: codigo,
-            detalle: `Fallo al sincronizar con Google Calendar del doctor ${doctorName}: ${errMessage}. Usando fallback local.`,
-          });
-      } catch {
-        // Silencioso
-      }
-
+    } catch {
+      // calendar-sync.ts owns sanitized retry auditing; never persist raw provider errors.
       return {
-        ok: true,
+        ok: false,
         source: "resilient_fallback_meet",
         eventId: null,
         meetLink: defaultMeetLink,
         doctorName,
         status: "Pendiente_Reintento",
-        syncError: errMessage,
       };
     }
   }
@@ -342,9 +326,9 @@ export async function rescheduleGoogleAppointmentEvent(params: {
       ok: true, eventId: response.data.id || eventId, meetLink,
       status: meetLink && response.data.status !== "cancelled" ? "Sincronizado" : "Pendiente_Reintento",
     };
-  } catch (err) {
-    console.warn("[rescheduleGoogleAppointmentEvent] Error:", err);
-    return { ok: false, error: String(err) };
+  } catch {
+    console.warn("[rescheduleGoogleAppointmentEvent] Error al reprogramar evento en Google Calendar.");
+    return { ok: false };
   }
 }
 
@@ -387,8 +371,8 @@ export async function cancelGoogleAppointmentEvent(params: {
       [404, 410].includes(Number(err.code))
     )
       return { ok: true };
-    console.warn("[cancelGoogleAppointmentEvent] Error:", err);
-    return { ok: false, error: String(err) };
+    console.warn("[cancelGoogleAppointmentEvent] Error al cancelar evento en Google Calendar.");
+    return { ok: false };
   }
 }
 
@@ -431,7 +415,7 @@ export function generateDirectGoogleCalendarUrl(params: {
       `Sala Google Meet: ${meetLink}\n` +
       (comfortNotes ? `Preferencias de confort: ${comfortNotes}\n` : "") +
       `Gestión de cita: ${APP_URL}/gestionar\n\n` +
-      `Vivar #1580 Of. 203, Calama · Tel/WhatsApp: +56 9 4465 7815`,
+      `${CLINIC.address} · Tel/WhatsApp: ${CLINIC.phones[0].display}`,
   );
   const location = encodeURIComponent(meetLink);
 
@@ -473,7 +457,24 @@ export function generateIcsCalendarContent(params: {
       "VERSION:2.0",
       "PRODID:-//CADO Odontologia//Orientacion Telematica v1.0//ES",
       "CALSCALE:GREGORIAN",
-      "METHOD:REQUEST",
+      "METHOD:PUBLISH",
+      "BEGIN:VTIMEZONE",
+      "TZID:America/Santiago",
+      "BEGIN:STANDARD",
+      "DTSTART:19700405T000000",
+      "RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=1SU",
+      "TZOFFSETFROM:-0300",
+      "TZOFFSETTO:-0400",
+      "TZNAME:CLT",
+      "END:STANDARD",
+      "BEGIN:DAYLIGHT",
+      "DTSTART:19700906T000000",
+      "RRULE:FREQ=YEARLY;BYMONTH=9;BYDAY=1SU",
+      "TZOFFSETFROM:-0400",
+      "TZOFFSETTO:-0300",
+      "TZNAME:CLST",
+      "END:DAYLIGHT",
+      "END:VTIMEZONE",
       "BEGIN:VEVENT",
       `UID:${escape(codigo)}@cado.cl`,
       `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").split(".")[0]}Z`,

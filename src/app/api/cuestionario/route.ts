@@ -1,14 +1,18 @@
 import { readDoctorRecords } from "@/lib/doctor-records";
+import { parseClinicalPageOptions } from "@/lib/request-body";
 import { NextRequest } from "next/server";
 import { getServerDatabase } from "@/lib/server-db";
 import {
   accessFailure,
   AccessError,
   checkSameOrigin,
+  isSecureRequest,
   privateJson,
+  readJsonBody,
   requireDoctor,
 } from "@/lib/doctor-auth";
 import { DRAFT_COOKIE, newSecret } from "@/lib/patient-access";
+import { enforcePublicRateLimit } from "@/lib/rate-limit";
 const feelings = [
   "tranquilo",
   "nervioso",
@@ -22,7 +26,8 @@ const feelings = [
 export async function GET(request: NextRequest) {
   try {
     const { doctor } = await requireDoctor(request);
-    const data = await readDoctorRecords(doctor.id, "cuestionarios");
+    const page = parseClinicalPageOptions(request.nextUrl.searchParams);
+    const data = await readDoctorRecords(doctor.id, "cuestionarios", null, page);
     return privateJson({ ok: true, data });
   } catch (error) {
     return accessFailure(error);
@@ -31,7 +36,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     checkSameOrigin(request);
-    const body = await request.json();
+    const body = await readJsonBody(request);
     if (body.consent !== true)
       throw new AccessError(
         400,
@@ -41,6 +46,7 @@ export async function POST(request: NextRequest) {
       typeof body.reason !== "string" ||
       body.reason.trim().length < 3 ||
       body.reason.length > 500 ||
+      typeof body.feeling !== "string" ||
       !feelings.includes(body.feeling)
     )
       throw new AccessError(400, "Revisa el motivo y la opción de percepción.");
@@ -50,10 +56,12 @@ export async function POST(request: NextRequest) {
       "painSensitivity",
       "communicationPreference",
     ]) {
-      if (body[key] !== undefined && typeof body[key] !== "string")
+      const value = body[key];
+      if (value !== undefined && typeof value !== "string")
         throw new AccessError(400, "Respuesta inválida.");
-      extras[key] = (body[key] || "Prefiero no responder").slice(0, 500);
+      extras[key] = (typeof value === "string" && value ? value : "Prefiero no responder").slice(0, 500);
     }
+    await enforcePublicRateLimit(request, "cuestionario", 20, 600);
     const secret = newSecret();
     const { data, error } = await getServerDatabase()
       .from("cuestionarios_perfilamiento")
@@ -74,7 +82,7 @@ export async function POST(request: NextRequest) {
     );
     response.cookies.set(DRAFT_COOKIE, data.id + ":" + secret, {
       httpOnly: true,
-      secure: new URL(request.url).protocol === "https:",
+      secure: isSecureRequest(request),
       sameSite: "strict",
       path: "/",
       maxAge: 86400,
