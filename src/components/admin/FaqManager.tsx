@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { HelpCircle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ConfirmDialog, type ConfirmDialogState } from '@/components/ConfirmDialog';
 
 interface AdminFaqRow {
   id: number;
@@ -36,6 +37,8 @@ export default function FaqManager() {
   const [respuesta, setRespuesta] = useState('');
   const [orden, setOrden] = useState<number>(1);
   const [activo, setActivo] = useState<boolean>(true);
+  const [fieldErrors, setFieldErrors] = useState<{ pregunta?: string; respuesta?: string; orden?: string }>({});
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
 
   const loadFaqs = useCallback(async () => {
     setError('');
@@ -70,6 +73,7 @@ export default function FaqManager() {
     const nextOrder = nextItems.reduce((max, row) => Math.max(max, Number(row.orden) || 0), 0) + 1;
     setOrden(nextOrder);
     setActivo(true);
+    setFieldErrors({});
   }
 
   function startEdit(item: AdminFaqRow) {
@@ -79,6 +83,7 @@ export default function FaqManager() {
     setRespuesta(item.respuesta);
     setOrden(item.orden);
     setActivo(item.activo);
+    setFieldErrors({});
     setMessage('');
     setError('');
     window.scrollTo({ top: 240, behavior: 'smooth' });
@@ -87,6 +92,24 @@ export default function FaqManager() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    const nextErrors: { pregunta?: string; respuesta?: string; orden?: string } = {};
+    const q = pregunta.trim();
+    const a = respuesta.trim();
+    if (q.length < 5 || q.length > 300) {
+      nextErrors.pregunta = 'Escribe una pregunta de entre 5 y 300 caracteres.';
+    }
+    if (a.length < 10 || a.length > 2000) {
+      nextErrors.respuesta = 'Escribe una respuesta clara de entre 10 y 2000 caracteres.';
+    }
+    if (!Number.isInteger(orden) || orden < 0 || orden > 999) {
+      nextErrors.orden = 'Usa un número entero entre 0 y 999.';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setError('Revisa los campos marcados antes de guardar.');
+      return;
+    }
+    setFieldErrors({});
     setBusy(true);
     setMessage('');
     setError('');
@@ -98,8 +121,8 @@ export default function FaqManager() {
         body: JSON.stringify({
           ...(isEdit ? { id: editingId } : {}),
           categoria,
-          pregunta: pregunta.trim(),
-          respuesta: respuesta.trim(),
+          pregunta: q,
+          respuesta: a,
           orden: Number(orden) || 0,
           activo,
         }),
@@ -147,31 +170,39 @@ export default function FaqManager() {
     }
   }
 
-  async function handleDelete(item: AdminFaqRow) {
+  function handleDelete(item: AdminFaqRow) {
     if (busy) return;
-    if (!window.confirm(`¿Eliminar permanentemente la pregunta «${item.pregunta}»?`)) return;
-    setBusy(true);
-    setError('');
-    setMessage('');
-    try {
-      const response = await fetch('/api/faq', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: item.id }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result.ok) {
-        throw new Error(result.error || 'No se pudo eliminar la pregunta.');
-      }
-      const nextList = items.filter((row) => row.id !== item.id);
-      setItems(nextList);
-      if (editingId === item.id) resetForm(nextList);
-      setMessage('Pregunta frecuente eliminada.');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo eliminar la pregunta.');
-    } finally {
-      setBusy(false);
-    }
+    setConfirmDialog({
+      title: 'Eliminar pregunta frecuente',
+      message: `¿Eliminar permanentemente «${item.pregunta}»?`,
+      detail: 'Dejará de aparecer en la página pública de Preguntas Frecuentes.',
+      confirmLabel: 'Eliminar pregunta',
+      tone: 'danger',
+      onConfirm: async () => {
+        setBusy(true);
+        setError('');
+        setMessage('');
+        try {
+          const response = await fetch('/api/faq', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: item.id }),
+          });
+          const result = await response.json();
+          if (!response.ok || !result.ok) {
+            throw new Error(result.error || 'No se pudo eliminar la pregunta.');
+          }
+          const nextList = items.filter((row) => row.id !== item.id);
+          setItems(nextList);
+          if (editingId === item.id) resetForm(nextList);
+          setMessage('Pregunta frecuente eliminada.');
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'No se pudo eliminar la pregunta.');
+        } finally {
+          setBusy(false);
+        }
+      },
+    });
   }
 
   const visibleItems = filterCat === 'todas' ? items : items.filter((item) => item.categoria === filterCat);
@@ -179,6 +210,7 @@ export default function FaqManager() {
   return (
     <div className="grid gap-8 xl:grid-cols-[1.1fr_1.2fr]">
       <form
+        noValidate
         onSubmit={handleSubmit}
         className="material-card-tonal space-y-5 rounded-3xl p-6 sm:p-8"
       >
@@ -215,9 +247,11 @@ export default function FaqManager() {
                 min={0}
                 max={999}
                 value={orden}
-                onChange={(e) => setOrden(Number(e.target.value))}
-                className="mt-1.5 w-full rounded-2xl border border-[#B3BFBF] bg-white p-3 text-sm outline-none focus:border-[#A14B92]"
+                aria-invalid={Boolean(fieldErrors.orden) || undefined}
+                onChange={(e) => { setOrden(Number(e.target.value)); setFieldErrors((prev) => ({ ...prev, orden: undefined })); }}
+                className={`mt-1.5 w-full rounded-2xl border bg-white p-3 text-sm outline-none focus:border-[#A14B92] ${fieldErrors.orden ? 'border-red-500' : 'border-[#B3BFBF]'}`}
               />
+              {fieldErrors.orden && <span role="alert" className="mt-1 block text-[11px] font-medium text-red-700">{fieldErrors.orden}</span>}
             </label>
           </div>
 
@@ -225,28 +259,28 @@ export default function FaqManager() {
             Pregunta
             <input
               type="text"
-              required
-              minLength={5}
               maxLength={300}
               value={pregunta}
-              onChange={(e) => setPregunta(e.target.value)}
+              aria-invalid={Boolean(fieldErrors.pregunta) || undefined}
+              onChange={(e) => { setPregunta(e.target.value); setFieldErrors((prev) => ({ ...prev, pregunta: undefined })); }}
               placeholder="Ej: ¿Cuánto dura una Sesión de Acercamiento Virtual?"
-              className="mt-1.5 w-full rounded-2xl border border-[#B3BFBF] bg-white p-3 text-sm outline-none focus:border-[#A14B92]"
+              className={`mt-1.5 w-full rounded-2xl border bg-white p-3 text-sm outline-none focus:border-[#A14B92] ${fieldErrors.pregunta ? 'border-red-500' : 'border-[#B3BFBF]'}`}
             />
+            {fieldErrors.pregunta && <span role="alert" className="mt-1 block text-[11px] font-medium text-red-700">{fieldErrors.pregunta}</span>}
           </label>
 
           <label className="block text-xs font-semibold text-[#513D49]">
             Respuesta
             <textarea
-              required
-              minLength={10}
               maxLength={2000}
               rows={5}
               value={respuesta}
-              onChange={(e) => setRespuesta(e.target.value)}
+              aria-invalid={Boolean(fieldErrors.respuesta) || undefined}
+              onChange={(e) => { setRespuesta(e.target.value); setFieldErrors((prev) => ({ ...prev, respuesta: undefined })); }}
               placeholder="Redacta una respuesta clara y empática para los pacientes..."
-              className="mt-1.5 w-full rounded-2xl border border-[#B3BFBF] bg-white p-3 text-sm outline-none focus:border-[#A14B92]"
+              className={`mt-1.5 w-full rounded-2xl border bg-white p-3 text-sm outline-none focus:border-[#A14B92] ${fieldErrors.respuesta ? 'border-red-500' : 'border-[#B3BFBF]'}`}
             />
+            {fieldErrors.respuesta && <span role="alert" className="mt-1 block text-[11px] font-medium text-red-700">{fieldErrors.respuesta}</span>}
           </label>
 
           <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-[#513D49]">
@@ -368,7 +402,7 @@ export default function FaqManager() {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void handleDelete(item)}
+                    onClick={() => handleDelete(item)}
                     className="ml-auto inline-flex items-center gap-1 font-semibold text-red-600 hover:underline"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -380,6 +414,9 @@ export default function FaqManager() {
           </div>
         )}
       </section>
+      {confirmDialog && (
+        <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
+      )}
     </div>
   );
 }

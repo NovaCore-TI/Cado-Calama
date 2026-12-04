@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Image from 'next/image';
 import { CLINIC } from '@/lib/clinic';
-import { MAX_TESTIMONIAL_BYTES, type Testimonial } from '@/lib/testimonials';
+import { googleReviewUrl, MAX_TESTIMONIAL_BYTES, type Testimonial } from '@/lib/testimonials';
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 import { useCado } from '@/context/CadoContext';
 import { Modal } from './Modal';
@@ -15,6 +15,12 @@ export default function TestimonialManager() {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState('');
   const [pendingDelete, setPendingDelete] = useState<Testimonial | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    titulo?: string;
+    imagen?: string;
+    texto_alternativo?: string;
+    source_url?: string;
+  }>({});
   const formRef = useRef<HTMLFormElement>(null);
   const loadSequence = useRef(0);
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -42,6 +48,36 @@ export default function TestimonialManager() {
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const titulo = String(form.get('titulo') || '').trim();
+    const texto = String(form.get('texto_alternativo') || '').trim();
+    const sourceRaw = String(form.get('source_url') || '').trim();
+    const imagen = form.get('imagen');
+    const nextErrors: {
+      titulo?: string;
+      imagen?: string;
+      texto_alternativo?: string;
+      source_url?: string;
+    } = {};
+    if (titulo.length < 2 || titulo.length > 120) {
+      nextErrors.titulo = 'Escribe un título o referencia de entre 2 y 120 caracteres.';
+    }
+    if (!(imagen instanceof File) || imagen.size === 0) {
+      nextErrors.imagen = 'Selecciona una captura de imagen (PNG, JPG o WebP).';
+    } else if (imagen.size > MAX_TESTIMONIAL_BYTES) {
+      nextErrors.imagen = 'La imagen debe pesar como máximo 2 MB.';
+    }
+    if (texto.length < 10 || texto.length > 2000) {
+      nextErrors.texto_alternativo = 'Incluye la transcripción de la reseña (mínimo 10 caracteres).';
+    }
+    if (!googleReviewUrl(sourceRaw)) {
+      nextErrors.source_url = 'Ingresa un enlace válido de Google (https://share.google/... o Google Maps).';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setMessage('Revisa los campos marcados antes de guardar el testimonio.');
+      return;
+    }
+    setFieldErrors({});
     setBusy(true);
     try {
       const response = await fetch('/api/testimonios', { method: 'POST', body: form });
@@ -67,19 +103,20 @@ export default function TestimonialManager() {
     finally { setBusy(false); }
   }
   return <div className="space-y-7">
-    <form ref={formRef} onSubmit={upload} className="material-card rounded-3xl p-6 sm:p-8">
+    <form noValidate ref={formRef} onSubmit={upload} className="material-card rounded-3xl p-6 sm:p-8">
       <h2 className="font-title text-3xl font-semibold">Agregar una reseña como imagen</h2>
       <p className="mt-3 text-sm leading-7">Sube la captura de una reseña de Google, revisa cómo se ve y publícala en la portada. Cada profesional administra las imágenes que incorpora.</p>
       <fieldset disabled={busy} className="mt-6 space-y-5">
-        <label className="block text-sm font-semibold">Título o referencia<input name="titulo" required minLength={2} maxLength={120} className="mt-2 w-full rounded-xl border border-[#B3BFBF] p-3 font-normal" placeholder="Ej.: Experiencia compartida en Google" /></label>
-        <label className="block text-sm font-semibold">Captura de la reseña (PNG, JPG o WebP · hasta 2 MB)<input name="imagen" type="file" accept="image/png,image/jpeg,image/webp" required className="mt-2 block w-full text-sm" onChange={event => {
+        <label className="block text-sm font-semibold">Título o referencia<input name="titulo" maxLength={120} aria-invalid={Boolean(fieldErrors.titulo) || undefined} onChange={() => setFieldErrors(prev => ({ ...prev, titulo: undefined }))} className={`mt-2 w-full rounded-xl border p-3 font-normal outline-none focus:border-[#A14B92] ${fieldErrors.titulo ? 'border-red-500' : 'border-[#B3BFBF]'}`} placeholder="Ej.: Experiencia compartida en Google" />{fieldErrors.titulo && <span role="alert" className="mt-1.5 block text-xs font-medium text-red-700">{fieldErrors.titulo}</span>}</label>
+        <label className="block text-sm font-semibold">Captura de la reseña (PNG, JPG o WebP · hasta 2 MB)<input name="imagen" type="file" accept="image/png,image/jpeg,image/webp" aria-invalid={Boolean(fieldErrors.imagen) || undefined} className="mt-2 block w-full text-sm" onChange={event => {
           const file = event.target.files?.[0];
-          if (file && file.size > MAX_TESTIMONIAL_BYTES) { setMessage('La imagen debe pesar como máximo 2 MB.'); event.target.value = ''; setPreview(''); return; }
+          if (file && file.size > MAX_TESTIMONIAL_BYTES) { setFieldErrors(prev => ({ ...prev, imagen: 'La imagen debe pesar como máximo 2 MB.' })); event.target.value = ''; setPreview(''); return; }
+          setFieldErrors(prev => ({ ...prev, imagen: undefined }));
           setPreview(file ? URL.createObjectURL(file) : '');
-        }} /></label>
+        }} />{fieldErrors.imagen && <span role="alert" className="mt-1.5 block text-xs font-medium text-red-700">{fieldErrors.imagen}</span>}</label>
         {preview && <div><p className="mb-2 text-xs font-semibold">Vista previa</p><Image src={preview} alt="Vista previa de la reseña seleccionada" width={800} height={600} unoptimized className="max-h-80 w-auto max-w-full rounded-xl object-contain" /></div>}
-        <label className="block text-sm font-semibold">Transcripción de la reseña<textarea name="texto_alternativo" required minLength={10} maxLength={2000} rows={4} className="mt-2 w-full rounded-xl border border-[#B3BFBF] p-3 font-normal" placeholder="Copia el texto de la reseña para que también pueda leerse sin la imagen." /></label>
-        <label className="block text-sm font-semibold">Enlace de la reseña o ficha de Google<input name="source_url" type="url" required maxLength={2048} defaultValue={CLINIC.mapsUrl} className="mt-2 w-full rounded-xl border border-[#B3BFBF] p-3 font-normal" /></label>
+        <label className="block text-sm font-semibold">Transcripción de la reseña<textarea name="texto_alternativo" maxLength={2000} rows={4} aria-invalid={Boolean(fieldErrors.texto_alternativo) || undefined} onChange={() => setFieldErrors(prev => ({ ...prev, texto_alternativo: undefined }))} className={`mt-2 w-full rounded-xl border p-3 font-normal outline-none focus:border-[#A14B92] ${fieldErrors.texto_alternativo ? 'border-red-500' : 'border-[#B3BFBF]'}`} placeholder="Copia el texto de la reseña para que también pueda leerse sin la imagen." />{fieldErrors.texto_alternativo && <span role="alert" className="mt-1.5 block text-xs font-medium text-red-700">{fieldErrors.texto_alternativo}</span>}</label>
+        <label className="block text-sm font-semibold">Enlace de la reseña o ficha de Google<input name="source_url" type="url" maxLength={2048} defaultValue={CLINIC.mapsUrl} aria-invalid={Boolean(fieldErrors.source_url) || undefined} onChange={() => setFieldErrors(prev => ({ ...prev, source_url: undefined }))} className={`mt-2 w-full rounded-xl border p-3 font-normal outline-none focus:border-[#A14B92] ${fieldErrors.source_url ? 'border-red-500' : 'border-[#B3BFBF]'}`} />{fieldErrors.source_url && <span role="alert" className="mt-1.5 block text-xs font-medium text-red-700">{fieldErrors.source_url}</span>}</label>
         <button type="submit" className="btn-cado-primary rounded-xl px-5 py-3 text-sm font-semibold disabled:opacity-50">{busy ? 'Guardando…' : 'Guardar imagen como borrador'}</button>
       </fieldset>
     </form>

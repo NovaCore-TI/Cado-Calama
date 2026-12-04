@@ -15,6 +15,7 @@ import { AppointmentDetailModal } from "@/components/admin/AppointmentDetailModa
 import { ArticlePreviewModal, DeleteArticleModal } from "@/components/admin/ArticleModals";
 import { DerivacionesSection } from "@/components/admin/DerivacionesSection";
 import { IntegracionesSection } from "@/components/admin/IntegracionesSection";
+import { ConfirmDialog, type ConfirmDialogState } from "@/components/ConfirmDialog";
 const TestimonialManager = dynamic(() => import("@/components/TestimonialManager"));
 const FaqManager = dynamic(() => import("@/components/admin/FaqManager"));
 const RichTextEditor = dynamic(() => import("@/components/RichTextEditor"), { ssr: false });
@@ -267,6 +268,8 @@ function DoctorDashboard() {
   const [postCoverAlt, setPostCoverAlt] = useState('');
   const [coverBusy, setCoverBusy] = useState(false);
   const [coverFeedback, setCoverFeedback] = useState('');
+  const [postFieldErrors, setPostFieldErrors] = useState<{ title?: string; slug?: string; content?: string }>({});
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [previewPost, setPreviewPost] = useState<BlogPost | null>(null);
   const [postToDelete, setPostToDelete] = useState<BlogPost | null>(null);
@@ -376,7 +379,19 @@ function DoctorDashboard() {
     const leave = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest('a') : null;
       if (!link || link.target === '_blank' || event.ctrlKey || event.metaKey || event.button !== 0 || link.href === window.location.href) return;
-      if (!window.confirm('Hay cambios sin guardar. ¿Quieres salir y descartarlos?')) { event.preventDefault(); event.stopImmediatePropagation(); }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const targetHref = link.href;
+      setConfirmDialog({
+        title: 'Cambios sin guardar',
+        message: 'Hay cambios sin guardar en el editor. ¿Quieres salir y descartarlos?',
+        confirmLabel: 'Salir y descartar',
+        tone: 'danger',
+        onConfirm: () => {
+          resetPostEditor();
+          window.location.assign(targetHref);
+        },
+      });
     };
     window.addEventListener('beforeunload', warn);
     document.addEventListener('click', leave, true);
@@ -384,17 +399,35 @@ function DoctorDashboard() {
   }, [hasUnsavedChanges]);
   function resetPostEditor() {
     editingBaseline.current = null;
-    setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setPostCategory('Cuidados'); setPostDirty(false); setPostMessage(''); setRestoredArticle(null);
+    setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setPostFieldErrors({}); setPostCategory('Cuidados'); setPostDirty(false); setPostMessage(''); setRestoredArticle(null);
   }
-  function discardPost() {
-    if (postSaving.current) return false;
-    if (hasUnsavedChanges && !window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos?')) return false;
-    resetPostEditor();
-    return true;
+  function requestDiscard(afterDiscard?: () => void) {
+    if (postSaving.current) return;
+    if (!hasUnsavedChanges) {
+      resetPostEditor();
+      afterDiscard?.();
+      return;
+    }
+    setConfirmDialog({
+      title: 'Cambios sin guardar',
+      message: 'Hay cambios sin guardar en el artículo. ¿Quieres descartarlos?',
+      confirmLabel: 'Descartar cambios',
+      tone: 'danger',
+      onConfirm: () => {
+        resetPostEditor();
+        afterDiscard?.();
+      },
+    });
   }
   function navigateSection(next: Section) {
     if (next === section) return;
-    if (section === 'contenidos' && !discardPost()) return;
+    if (section === 'contenidos') {
+      requestDiscard(() => {
+        focusNextSection.current = true;
+        setSection(next);
+      });
+      return;
+    }
     focusNextSection.current = true;
     setSection(next);
   }
@@ -438,12 +471,19 @@ function DoctorDashboard() {
   function changeAppointmentStatus(app: Appointment, next: Appointment['status']) {
     if (next === app.status) return;
     if (app.status === 'Programada') {
-      const ok = window.confirm(
-        `¿Marcar la orientación de ${app.patientName} como "${next}"?\n\nNo podrá volver a "Programada" y pasará al Historial.`
-      );
-      if (!ok) return;
-      setRecentlyClosed((prev) => (prev.includes(app.id) ? prev : [...prev, app.id]));
-      setInboxMessage(`${app.patientName}: marcada como "${next}". Se moverá al Historial al cambiar de pestaña.`);
+      setConfirmDialog({
+        title: 'Confirmar cierre de orientación',
+        message: `¿Marcar la orientación de ${app.patientName} como «${next}»?`,
+        detail: 'No podrá volver a «Programada» y pasará automáticamente al Historial.',
+        confirmLabel: `Sí, marcar como ${next}`,
+        tone: next === 'Cancelada' ? 'danger' : 'primary',
+        onConfirm: () => {
+          setRecentlyClosed((prev) => (prev.includes(app.id) ? prev : [...prev, app.id]));
+          setInboxMessage(`${app.patientName}: marcada como "${next}". Se moverá al Historial al cambiar de pestaña.`);
+          updateAppointmentStatus(app.id, next);
+        },
+      });
+      return;
     }
     updateAppointmentStatus(app.id, next);
   }
@@ -507,18 +547,34 @@ function DoctorDashboard() {
     }
   }, [doctorUser?.id]);
 
-  const handleDisconnectGoogle = async (doctorId: string) => {
-    if (!confirm('¿Deseas desvincular la cuenta de Google Calendar?')) return;
-    try {
-      await fetch('/api/doctores', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'desconectar', doctorId }),
-      });
-      await fetchGoogleDoctorStatus();
-    } catch {
-      alert('Error al desvincular cuenta.');
-    }
+  const handleDisconnectGoogle = (doctorId: string) => {
+    setConfirmDialog({
+      title: 'Desvincular Google Calendar',
+      message: '¿Deseas desvincular tu cuenta de Google Calendar y Meet?',
+      detail: 'Las nuevas reservas no crearán eventos automáticos hasta que vuelvas a conectar la cuenta.',
+      confirmLabel: 'Desvincular cuenta',
+      tone: 'danger',
+      onConfirm: async () => {
+        try {
+          const response = await fetch('/api/doctores', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'desconectar', doctorId }),
+          });
+          if (!response.ok) throw new Error();
+          await fetchGoogleDoctorStatus();
+          setGoogleNotification({
+            type: 'success',
+            message: 'Cuenta de Google Calendar desvinculada correctamente.',
+          });
+        } catch {
+          setGoogleNotification({
+            type: 'error',
+            message: 'No se pudo desvincular la cuenta de Google Calendar. Intenta nuevamente.',
+          });
+        }
+      },
+    });
   };
 
   async function handleRefreshBackend() {
@@ -532,7 +588,24 @@ function DoctorDashboard() {
     if (postSaving.current) return;
     if (!online) { saveLocalArticle(); return; }
     const text = articlePlainText(postContent).trim();
-    if (!postTitle.trim() || !text) { setPostMessage('Completa el título y contenido del artículo.'); return; }
+    const trimmedTitle = postTitle.trim();
+    const trimmedSlug = postSlug.trim();
+    const nextFieldErrors: { title?: string; slug?: string; content?: string } = {};
+    if (trimmedTitle.length < 3 || trimmedTitle.length > 180) {
+      nextFieldErrors.title = 'Escribe un título de entre 3 y 180 caracteres.';
+    }
+    if (trimmedSlug && (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmedSlug) || trimmedSlug.length > 160)) {
+      nextFieldErrors.slug = 'Usa solo minúsculas sin tildes, números y guiones (ej: cuidado-post-extraccion).';
+    }
+    if (!text) {
+      nextFieldErrors.content = 'Escribe el contenido del artículo antes de guardar.';
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setPostFieldErrors(nextFieldErrors);
+      setPostMessage('Revisa los campos marcados antes de guardar.');
+      return;
+    }
+    setPostFieldErrors({});
     const submitted = articleDraft();
     const stored = readDoctorOffline(offlineKey).article;
     const syncedCopy = restoredArticle ?? (JSON.stringify(stored) === JSON.stringify(submitted) ? stored : undefined);
@@ -580,15 +653,7 @@ function DoctorDashboard() {
     };
   }
 
-  function saveLocalArticle() {
-    const existing = blogPosts.find(post => post.id === editingPostId);
-    if (editingPostId && (!existing || existing.published)) {
-      setPostMessage('El guardado local está disponible para artículos nuevos o sin publicar.');
-      return;
-    }
-    const stored = readDoctorOffline(offlineKey).article;
-    if (stored && JSON.stringify(stored) !== JSON.stringify(restoredArticle) &&
-      !window.confirm('Ya hay un borrador en este dispositivo. ¿Quieres reemplazarlo?')) return;
+  function commitLocalArticle() {
     const article = articleDraft();
     if (!keepOffline(current => ({ ...current, article }))) {
       setPostMessage('El dispositivo no pudo guardar el borrador. El texto sigue en el editor.');
@@ -599,26 +664,49 @@ function DoctorDashboard() {
     setPostMessage('Borrador guardado en este dispositivo. Pendiente de sincronizar.');
   }
 
-  function restoreLocalArticle(asNew = false) {
-    const article = offlineChanges.article;
-    if (!article || !discardPost()) return;
-    const current = blogPosts.find(post => post.id === article.id);
-    if (!asNew && online && article.id && (!current || articleVersion(current) !== article.baseline)) {
-      setPostMessage('El artículo cambió en el servidor. Puedes recuperar el texto como un borrador nuevo.');
+  function saveLocalArticle() {
+    const existing = blogPosts.find(post => post.id === editingPostId);
+    if (editingPostId && (!existing || existing.published)) {
+      setPostMessage('El guardado local está disponible para artículos nuevos o sin publicar.');
       return;
     }
-    setEditingPostId(asNew ? null : article.id);
-    editingBaseline.current = asNew ? null : article.baseline;
-    setPostTitle(article.title); setPostSlug(asNew ? '' : article.slug);
-    setPostExcerpt(article.excerpt); setPostContent(article.content); setPostCategory(article.category);
-    setRestoredArticle(article); setPostDirty(false);
-    setPostMessage('Borrador recuperado. Puedes revisarlo antes de enviarlo.');
+    const stored = readDoctorOffline(offlineKey).article;
+    if (stored && JSON.stringify(stored) !== JSON.stringify(restoredArticle)) {
+      setConfirmDialog({
+        title: 'Reemplazar borrador local',
+        message: 'Ya existe otro borrador guardado en este dispositivo. ¿Quieres reemplazarlo?',
+        confirmLabel: 'Reemplazar borrador',
+        tone: 'danger',
+        onConfirm: commitLocalArticle,
+      });
+      return;
+    }
+    commitLocalArticle();
+  }
+
+  function restoreLocalArticle(asNew = false) {
+    const article = offlineChanges.article;
+    if (!article) return;
+    requestDiscard(() => {
+      const current = blogPosts.find(post => post.id === article.id);
+      if (!asNew && online && article.id && (!current || articleVersion(current) !== article.baseline)) {
+        setPostMessage('El artículo cambió en el servidor. Puedes recuperar el texto como un borrador nuevo.');
+        return;
+      }
+      setEditingPostId(asNew ? null : article.id);
+      editingBaseline.current = asNew ? null : article.baseline;
+      setPostTitle(article.title); setPostSlug(asNew ? '' : article.slug);
+      setPostExcerpt(article.excerpt); setPostContent(article.content); setPostCategory(article.category);
+      setRestoredArticle(article); setPostDirty(false);
+      setPostMessage('Borrador recuperado. Puedes revisarlo antes de enviarlo.');
+    });
   }
   function editPost(post: BlogPost) {
-    if (!discardPost()) return;
-    editingBaseline.current = articleVersion(post);
-    setEditingPostId(post.id); setPostTitle(post.title); setPostSlug(post.slug); setPostCategory(post.category); setPostExcerpt(post.excerpt); setPostContent(post.content); setPostCoverImage(post.coverImage || ''); setPostCoverAlt(post.coverAlt || ''); setCoverFeedback(''); setPostDirty(false);
-    window.scrollTo({ top: 300, behavior: 'smooth' });
+    requestDiscard(() => {
+      editingBaseline.current = articleVersion(post);
+      setEditingPostId(post.id); setPostTitle(post.title); setPostSlug(post.slug); setPostCategory(post.category); setPostExcerpt(post.excerpt); setPostContent(post.content); setPostCoverImage(post.coverImage || ''); setPostCoverAlt(post.coverAlt || ''); setCoverFeedback(''); setPostFieldErrors({}); setPostDirty(false);
+      window.scrollTo({ top: 300, behavior: 'smooth' });
+    });
   }
   async function handleUploadCoverImage(file: File | undefined) {
     if (!file || coverBusy) return;
@@ -825,18 +913,24 @@ function DoctorDashboard() {
     }
   }
 
-  async function handleClearPastSlots() {
+  function handleClearPastSlots() {
     const pastSlots = availableSlots.filter((slot) => {
       const [d] = slot.split('|');
       return d < today;
     });
     if (pastSlots.length === 0) {
-      alert('No hay bloques de fechas pasadas para limpiar.');
+      setAgendaMessage('No hay bloques de fechas pasadas para limpiar.');
       return;
     }
-    if (window.confirm(`¿Deseas eliminar ${pastSlots.length} bloque(s) anteriores a hoy?`)) {
-      await saveAgenda(pastSlots);
-    }
+    setConfirmDialog({
+      title: 'Limpiar bloques pasados',
+      message: `¿Deseas eliminar ${pastSlots.length} bloque(s) anteriores a hoy?`,
+      confirmLabel: 'Eliminar bloques',
+      tone: 'danger',
+      onConfirm: async () => {
+        await saveAgenda(pastSlots);
+      },
+    });
   }
 
   async function handleGenerateWeek() {
@@ -844,12 +938,19 @@ function DoctorDashboard() {
     await saveAgenda(standardWeekSlots(availableSlots, blockedDates, occupied));
   }
 
-  async function handleClearDateSlots(dateStr: string) {
+  function handleClearDateSlots(dateStr: string) {
     const dateSlots = availableSlots.filter((s) => s.startsWith(`${dateStr}|`));
     if (dateSlots.length === 0) return;
-    if (window.confirm(`¿Quitar los ${dateSlots.length} bloques disponibles para el ${dateStr}?`)) {
-      await saveAgenda(dateSlots);
-    }
+    setConfirmDialog({
+      title: 'Quitar bloques disponibles',
+      message: `¿Quitar los ${dateSlots.length} bloques disponibles para el ${dateStr}?`,
+      detail: 'Las citas ya reservadas por pacientes se conservan intactas.',
+      confirmLabel: 'Quitar bloques',
+      tone: 'danger',
+      onConfirm: async () => {
+        await saveAgenda(dateSlots);
+      },
+    });
   }
 
   async function handleAddStandardSlotsForDate(dateStr: string) {
@@ -1157,7 +1258,7 @@ function DoctorDashboard() {
 
             <button
               type="button"
-              onClick={() => { if (discardPost()) void logoutDoctor(); }}
+              onClick={() => requestDiscard(() => void logoutDoctor())}
               className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2075,6 +2176,7 @@ function DoctorDashboard() {
             <div className="grid gap-8 xl:grid-cols-[1.3fr_1fr]">
               {/* FORMULARIO EDITAR / CREAR */}
               <form
+                noValidate
                 onSubmit={handleSavePost}
                 className="material-card-tonal rounded-3xl p-6 sm:p-8 space-y-5"
               >
@@ -2092,16 +2194,19 @@ function DoctorDashboard() {
                   Título del artículo
                   <input
                     type="text"
-                    required
+                    maxLength={180}
                     value={postTitle}
-                    onChange={(e) => { setPostTitle(e.target.value); setPostDirty(true); }}
+                    aria-invalid={Boolean(postFieldErrors.title) || undefined}
+                    onChange={(e) => { setPostTitle(e.target.value); setPostFieldErrors((prev) => ({ ...prev, title: undefined })); setPostDirty(true); }}
                     placeholder="Ej: Cómo prepararse para una consulta sin dolor en Calama"
-                    className="mt-1.5 w-full rounded-2xl border border-[#B3BFBF] bg-white p-3 text-sm outline-none focus:border-[#A14B92]"
+                    className={`mt-1.5 w-full rounded-2xl border bg-white p-3 text-sm outline-none focus:border-[#A14B92] ${postFieldErrors.title ? 'border-red-500' : 'border-[#B3BFBF]'}`}
                   />
+                  {postFieldErrors.title && <span role="alert" className="mt-1 block text-[11px] font-medium text-red-700">{postFieldErrors.title}</span>}
                 </label>
 
                 <label className="block text-xs font-semibold text-[#513D49]">URL del artículo (slug)
-                  <input value={postSlug} onChange={(event) => { setPostSlug(event.target.value); setPostDirty(true); }} pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={160} placeholder="Se genera a partir del título si lo dejas vacío" className="mt-1.5 w-full rounded-2xl border border-[#B3BFBF] bg-white p-3 text-sm" />
+                  <input value={postSlug} aria-invalid={Boolean(postFieldErrors.slug) || undefined} onChange={(event) => { setPostSlug(event.target.value); setPostFieldErrors((prev) => ({ ...prev, slug: undefined })); setPostDirty(true); }} maxLength={160} placeholder="Se genera a partir del título si lo dejas vacío" className={`mt-1.5 w-full rounded-2xl border bg-white p-3 text-sm outline-none focus:border-[#A14B92] ${postFieldErrors.slug ? 'border-red-500' : 'border-[#B3BFBF]'}`} />
+                  {postFieldErrors.slug && <span role="alert" className="mt-1 block text-[11px] font-medium text-red-700">{postFieldErrors.slug}</span>}
                 </label>
                 <label className="block text-xs font-semibold text-[#513D49]">
                   Categoría
@@ -2175,7 +2280,8 @@ function DoctorDashboard() {
 
                 <div className="space-y-2">
                   <p id="article-content-label" className="text-xs font-semibold text-[#513D49]">Cuerpo del artículo</p>
-                  <RichTextEditor value={postContent} onChange={(value) => { setPostContent(value); setPostDirty(true); }} disabled={postBusy} />
+                  <RichTextEditor value={postContent} onChange={(value) => { setPostContent(value); setPostFieldErrors((prev) => ({ ...prev, content: undefined })); setPostDirty(true); }} disabled={postBusy} />
+                  {postFieldErrors.content && <p role="alert" className="text-[11px] font-medium text-red-700">{postFieldErrors.content}</p>}
                 </div>
                 <p role="status" aria-live="polite" className="text-sm text-[#665D66]">{postMessage}</p>
                 {offlineChanges.article && <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -2186,11 +2292,18 @@ function DoctorDashboard() {
                     onClick={() => restoreLocalArticle(true)}>Recuperar como nuevo</button>}
                   <button type="button" disabled={postBusy} className="btn-cado-secondary px-3 text-xs"
                     onClick={() => {
-                      if (window.confirm('¿Quieres eliminar el borrador guardado en este dispositivo?') &&
-                        keepOffline(current => ({ ...current, article: undefined }))) {
-                        if (restoredArticle) setPostDirty(true);
-                        setPostMessage('Borrador local eliminado.');
-                      }
+                      setConfirmDialog({
+                        title: 'Eliminar borrador local',
+                        message: '¿Quieres eliminar el borrador guardado en este dispositivo?',
+                        confirmLabel: 'Eliminar borrador',
+                        tone: 'danger',
+                        onConfirm: () => {
+                          if (keepOffline(current => ({ ...current, article: undefined }))) {
+                            if (restoredArticle) setPostDirty(true);
+                            setPostMessage('Borrador local eliminado.');
+                          }
+                        },
+                      });
                     }}>Eliminar borrador local</button>
                 </div>}
                 <div className="flex flex-wrap justify-end gap-3 pt-2">
@@ -2200,7 +2313,7 @@ function DoctorDashboard() {
                   {(editingPostId || hasUnsavedChanges) && (
                     <button
                       type="button"
-                      onClick={() => discardPost()}
+                      onClick={() => requestDiscard()}
                       disabled={postBusy}
                       className="btn-cado-secondary rounded-xl px-4 py-2.5 text-xs font-semibold"
                     >
@@ -2341,6 +2454,9 @@ function DoctorDashboard() {
           onClose={() => { if (!postSaving.current) setPostToDelete(null); }}
           onConfirm={() => void confirmDeletePost()}
         />
+      )}
+      {confirmDialog && (
+        <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
       )}
     </div>
   );

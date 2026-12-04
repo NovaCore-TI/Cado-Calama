@@ -13,14 +13,28 @@ export function DoctorLoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [pending, setPending] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError("");
+    const trimmedEmail = email.trim();
+    const nextErrors: { email?: string; password?: string } = {};
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextErrors.email = "Ingresa un correo clínico válido (por ejemplo nombre@cado.cl).";
+    }
+    if (!password) {
+      nextErrors.password = "Ingresa tu contraseña para continuar.";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+    setFieldErrors({});
     setPending(true);
     try {
-      const result = await loginDoctor(email, password);
+      const result = await loginDoctor(trimmedEmail, password);
       if (result.ok) {
         router.replace("/admin");
       } else setError(result.error || "No se pudo iniciar sesión.");
@@ -91,18 +105,23 @@ export function DoctorLoginForm() {
             y contenidos.
           </p>
 
-          <form aria-busy={pending} onSubmit={submit} className="mt-8 space-y-5">
+          <form noValidate aria-busy={pending} onSubmit={submit} className="mt-8 space-y-5">
             <label className="block text-xs font-semibold text-[#513D49]">
               Usuario / Correo clínico
               <input
                 name="email"
                 type="email"
-                required
                 autoComplete="username"
+                aria-invalid={Boolean(fieldErrors.email) || undefined}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1.5 w-full rounded-2xl border border-[#B3BFBF] bg-white px-4 py-3 text-sm outline-none focus:border-[#A14B92]"
+                onChange={(e) => { setEmail(e.target.value); setFieldErrors((prev) => ({ ...prev, email: undefined })); }}
+                className={`mt-1.5 w-full rounded-2xl border bg-white px-4 py-3 text-sm outline-none focus:border-[#A14B92] ${fieldErrors.email ? "border-red-500" : "border-[#B3BFBF]"}`}
               />
+              {fieldErrors.email && (
+                <span role="alert" className="mt-1.5 block text-xs font-medium text-red-700">
+                  {fieldErrors.email}
+                </span>
+              )}
             </label>
 
             <div className="text-xs font-semibold text-[#513D49]">
@@ -112,11 +131,11 @@ export function DoctorLoginForm() {
                   id="doctor-password"
                   name="password"
                   type={showPassword ? "text" : "password"}
-                  required
                   autoComplete="current-password"
+                  aria-invalid={Boolean(fieldErrors.password) || undefined}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-2xl border border-[#B3BFBF] bg-white px-4 py-3 pr-11 text-sm outline-none focus:border-[#A14B92]"
+                  onChange={(e) => { setPassword(e.target.value); setFieldErrors((prev) => ({ ...prev, password: undefined })); }}
+                  className={`w-full rounded-2xl border bg-white px-4 py-3 pr-11 text-sm outline-none focus:border-[#A14B92] ${fieldErrors.password ? "border-red-500" : "border-[#B3BFBF]"}`}
                   placeholder="••••••••"
                 />
                 <button
@@ -136,6 +155,11 @@ export function DoctorLoginForm() {
                   )}
                 </button>
               </div>
+              {fieldErrors.password && (
+                <span role="alert" className="mt-1.5 block text-xs font-medium text-red-700">
+                  {fieldErrors.password}
+                </span>
+              )}
             </div>
 
             {error && (
