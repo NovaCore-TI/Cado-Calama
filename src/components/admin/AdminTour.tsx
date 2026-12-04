@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,15 +8,18 @@ import {
   CalendarDays,
   CheckCircle2,
   Compass,
+  Crosshair,
   FileText,
   HelpCircle,
   LayoutDashboard,
   Lightbulb,
   MessageCircle,
+  Radio,
   Sparkles,
   Users,
   Video,
   X,
+  Zap,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -31,180 +34,248 @@ export type AdminTourSection =
   | 'testimonios'
   | 'integraciones';
 
+type Placement = 'right' | 'bottom' | 'top' | 'left';
+
 interface TourStep {
   id: string;
   section: AdminTourSection;
+  target: string;
+  targetLabel: string;
   shortLabel: string;
   eyebrow: string;
   title: string;
   summary: string;
   highlights: string[];
   tip: string;
+  placement: Placement;
   icon: LucideIcon;
 }
 
 const TOUR_STEPS: TourStep[] = [
   {
-    id: 'bienvenida',
+    id: 'navegacion',
     section: 'resumen',
-    shortLabel: 'Inicio',
-    eyebrow: 'Recorrido interactivo · Intranet CADO',
-    title: 'Bienvenido al Panel Clínico de CADO Odontología',
+    target: '[data-tour="sidebar-nav"]',
+    targetLabel: 'Menú de módulos clínicos',
+    shortLabel: 'Menú',
+    eyebrow: 'Recorrido interactivo · Paso 1',
+    title: 'Navega entre todos los módulos de tu Intranet',
     summary:
-      'Desde aquí gestionas tu agenda de Orientaciones Virtuales (SAV), el seguimiento a consulta presencial, tus artículos educativos, guías clínicas en PDF y la conexión con Google Calendar & Meet.',
+      'Desde esta barra lateral accedes en un clic a toda tu operación clínica: citas SAV, horarios, derivaciones, blog, preguntas frecuentes, guías PDF, testimonios y Google Calendar.',
     highlights: [
-      'A medida que avances en este recorrido, el panel cambiará de módulo automáticamente para mostrarte cada sección.',
-      'El indicador «En vivo» en la barra superior confirma que los cambios se sincronizan en tiempo real sin recargar la página.',
-      'Tu sesión está aislada por profesional: solo ves tus citas, tus horarios y tu propia vinculación de Google.',
+      'El número junto a «Orientaciones» indica cuántas citas programadas tienes activas.',
+      'Tu sesión está aislada por profesional: solo ves tus propios horarios, citas y vinculación de Google.',
     ],
-    tip: 'Puedes usar las flechas ← y → de tu teclado para recorrer los pasos o volver a abrir este tour cuando quieras desde «Tour guiado».',
+    tip: 'Mientras avanzas en este recorrido, el panel irá cambiando de sección y señalando cada herramienta real en pantalla.',
+    placement: 'right',
     icon: Compass,
+  },
+  {
+    id: 'realtime',
+    section: 'resumen',
+    target: '[data-tour="realtime-bar"]',
+    targetLabel: 'Controles en vivo y actualización',
+    shortLabel: 'En vivo',
+    eyebrow: 'Sincronización · Paso 2',
+    title: 'Estado en tiempo real sin recargar la página',
+    summary:
+      'El indicador «En vivo» confirma que nuevas reservas, cambios de agenda o publicaciones llegan automáticamente al panel.',
+    highlights: [
+      'Si quieres forzar una lectura inmediata, haz clic en «Actualizar vista».',
+      'Desde aquí también puedes volver a abrir este «Tour guiado» cuando necesites repasar algún flujo.',
+    ],
+    tip: 'Si pierdes conexión momentáneamente, tu sesión NO se cierra y tus borradores quedan protegidos en este navegador.',
+    placement: 'bottom',
+    icon: Radio,
   },
   {
     id: 'resumen',
     section: 'resumen',
+    target: '[data-tour="resumen-kpis"]',
+    targetLabel: 'Indicadores del Panel Clínico',
     shortLabel: 'Resumen',
     eyebrow: 'Módulo 1 · Vista General',
-    title: 'Resumen y pulso diario de tu consulta',
+    title: 'Pulso diario de tu agenda y derivaciones',
     summary:
-      'La vista general concentra tus métricas clave: citas telemáticas programadas, bloques disponibles para pacientes y accesos rápidos a las próximas atenciones.',
+      'Estas tarjetas resumen al instante tus orientaciones programadas, bloques disponibles para pacientes y seguimientos presenciales.',
     highlights: [
-      'Identifica de un vistazo cuántas orientaciones activas tienes pendientes y cuándo es la próxima.',
-      'Revisa el estado de conexión con Supabase y sincronización con Google Calendar.',
-      'Haz clic en «Actualizar vista» en cualquier momento si quieres forzar una lectura fresca.',
+      'Detecta rápido si te quedan pocos horarios libres para la semana.',
+      'Justo debajo verás tus próximas orientaciones con acceso directo a la ficha y sala de Meet.',
     ],
-    tip: 'Si pierdes internet temporalmente, el panel mantiene tu sesión abierta y protege tus borradores locales hasta que vuelva la conexión.',
+    tip: 'Ideal para revisar en 10 segundos antes de empezar tu jornada vespertina.',
+    placement: 'bottom',
     icon: LayoutDashboard,
   },
   {
     id: 'orientaciones',
     section: 'orientaciones',
+    target: '[data-tour="orientaciones-panel"]',
+    targetLabel: 'Bandeja de Orientaciones (SAV)',
     shortLabel: 'Orientaciones',
-    eyebrow: 'Módulo 2 · Atención Inicial (SAV)',
-    title: 'Bandeja de Orientaciones y Test de Confort (TES)',
+    eyebrow: 'Módulo 2 · Atención Inicial',
+    title: 'Revisa fichas, Test de Confort y cierra citas',
     summary:
-      'Aquí llegan las videollamadas de 15 minutos agendadas por pacientes, junto con sus respuestas sensibles y acuerdos de confort para atenderlos sin ansiedad.',
+      'Aquí aparecen las videollamadas de 15 minutos reservadas por tus pacientes, divididas entre «Activas» e «Historial».',
     highlights: [
-      'Abre la ficha completa de cada paciente para revisar su nivel de temor, pausas mandibulares, señal de parada y acompañante.',
-      'Ingresa directo a la sala de Google Meet o reprograma/cierra la cita («Realizada», «No asistió» o «Cancelada»).',
-      'Usa las vistas «Activas» e «Historial» y el buscador para encontrar rápidamente cualquier paciente o código de reserva.',
+      'Abre «Ver ficha completa» para revisar nivel de temor, pausas mandibulares, señal de parada y acompañante.',
+      'Entra directo a Google Meet y, al terminar, cambia el estado a «Realizada», «No asistió» o «Cancelada».',
     ],
-    tip: 'Al cerrar una orientación programada, el panel te pedirá confirmación y la moverá ordenadamente al Historial para mantener limpia tu bandeja.',
+    tip: 'Al cerrar una cita programada el panel te pide confirmación y la ordena automáticamente en el Historial.',
+    placement: 'top',
     icon: Users,
   },
   {
-    id: 'disponibilidad',
+    id: 'disponibilidad-rapida',
     section: 'disponibilidad',
-    shortLabel: 'Disponibilidad',
-    eyebrow: 'Módulo 3 · Agenda Virtual',
-    title: 'Horarios vespertinos, bloques manuales y bloqueos',
+    target: '[data-tour="disponibilidad-actions"]',
+    targetLabel: 'Generar semana estándar',
+    shortLabel: 'Semana',
+    eyebrow: 'Módulo 3 · Agenda Rápida',
+    title: 'Habilita toda tu semana vespertina en un clic',
     summary:
-      'Controla exactamente qué días y horas pueden reservar los pacientes en www.cadocalama.cl/agendar.',
+      'Con este botón creas de una sola vez los bloques estándar de lunes a sábado (19:00, 19:15, 19:30 y 19:45) sin duplicar horas ni tocar citas existentes.',
     highlights: [
-      'Usa «Generar semana estándar (L–S 19:00–19:45)» para habilitar en un clic todos los bloques vespertinos disponibles.',
-      'Crea bloques específicos en cualquier hora (en intervalos de 5 minutos) dentro de los próximos 30 días sin solapar citas.',
-      'Bloquea fechas completas (feriados, congresos o vacaciones) para impedir nuevas reservas en esos días.',
+      'Respeta automáticamente feriados o días que hayas bloqueado y horarios que ya pasaron en hora de Chile.',
+      'Los bloques habilitados aparecen al instante para los pacientes en /agendar.',
     ],
-    tip: 'Si quitas un bloque donde ya existe una reserva activa, las citas confirmadas de tus pacientes permanecen siempre protegidas.',
+    tip: 'Cada domingo o lunes presiona este botón y deja tu semana lista en segundos.',
+    placement: 'bottom',
+    icon: Zap,
+  },
+  {
+    id: 'disponibilidad-manual',
+    section: 'disponibilidad',
+    target: '[data-tour="disponibilidad-manual"]',
+    targetLabel: 'Bloques manuales y bloqueo de días',
+    shortLabel: 'Horarios',
+    eyebrow: 'Módulo 3 · Control Fino',
+    title: 'Agrega horas específicas o bloquea días completos',
+    summary:
+      '¿Necesitas abrir un horario fuera de las 19:00 o bloquear un feriado? Hazlo aquí con total precisión.',
+    highlights: [
+      'Añade bloques manuales a cualquier hora (en pasos de 5 minutos, hasta 23:45) dentro de los próximos 30 días.',
+      'Bloquea una fecha completa para impedir nuevas reservas mientras proteges las citas ya confirmadas.',
+    ],
+    tip: 'El sistema impide automáticamente solapar bloques de 15 minutos entre sí.',
+    placement: 'top',
     icon: CalendarDays,
   },
   {
     id: 'derivaciones',
     section: 'derivaciones',
+    target: '[data-tour="section-stage"]',
+    targetLabel: 'Seguimiento a Dentalink',
     shortLabel: 'Derivaciones',
     eyebrow: 'Módulo 4 · Seguimiento Presencial',
-    title: 'Derivaciones hacia atención presencial en Dentalink',
+    title: 'Controla qué pacientes pasan a consulta presencial',
     summary:
-      'Haz seguimiento a los pacientes que realizaron su orientación virtual y requieren continuar en consulta presencial en Edificio Espacio Parque.',
+      'Organiza el paso desde la videollamada SAV hacia tu consulta física en Edificio Espacio Parque.',
     highlights: [
-      'Cambia el estado entre «Sin derivación», «Pendiente presencial» y «Derivada a Dentalink» en un clic.',
-      'Las derivaciones se ordenan de la más reciente a la más antigua con buscador y paginación.',
-      'Incluso sin conexión a internet puedes marcar una derivación y el panel la sincronizará automáticamente al reconectar.',
+      'Actualiza el estado entre «Sin derivación», «Pendiente presencial» y «Derivada a Dentalink».',
+      'Se ordenan de la más reciente a la más antigua e incluyen buscador y respaldo offline.',
     ],
-    tip: 'Mantener al día este tablero te permite detectar rápidamente pacientes con temor que necesitan seguimiento cercano antes de su primera visita física.',
+    tip: 'Ideal para hacer seguimiento cercano a pacientes con ansiedad antes de su primera visita física.',
+    placement: 'top',
     icon: ArrowRight,
   },
   {
-    id: 'contenidos',
+    id: 'blog',
     section: 'contenidos',
+    target: '[data-tour="blog-editor"]',
+    targetLabel: 'Editor de Artículos del Blog',
     shortLabel: 'Blog',
     eyebrow: 'Módulo 5 · Educación sin Miedo',
-    title: 'Gestor de Artículos del Blog con imágenes WebP',
+    title: 'Redacta artículos con imágenes WebP y autoguardado',
     summary:
-      'Redacta y publica contenido educativo sobre dolor orofacial, bruxismo, miedo dental y urgencias para posicionamiento en Google y apoyo a pacientes.',
+      'Crea artículos educativos para posicionamiento SEO y acompañamiento de pacientes, con vista previa real antes de publicar.',
     highlights: [
-      'Usa el editor enriquecido para subtítulos, negritas, listas e imágenes internas optimizadas automáticamente a WebP.',
-      'Sube una imagen de portada (con texto alternativo SEO) y revisa el resultado con «Previsualizar cambios» antes de publicar.',
-      'Todo artículo nuevo se guarda primero como borrador; puedes editarlo, guardarlo localmente en tu dispositivo o retirarlo cuando quieras.',
+      'Sube portada e imágenes dentro del texto: se comprimen automáticamente a WebP ligero.',
+      'Mientras escribes se guarda automáticamente un borrador local para que nunca pierdas tu avance.',
     ],
-    tip: 'Si dejas el campo «slug» vacío, el sistema genera automáticamente una URL limpia y amigable para Google a partir del título.',
+    tip: 'Si dejas la URL (slug) vacía, se genera automáticamente desde el título sin tildes.',
+    placement: 'right',
     icon: FileText,
   },
   {
     id: 'faq',
     section: 'faq',
+    target: '[data-tour="section-stage"]',
+    targetLabel: 'Gestor de Preguntas Frecuentes',
     shortLabel: 'FAQ',
     eyebrow: 'Módulo 6 · Dudas Frecuentes',
-    title: 'Preguntas Frecuentes públicas',
+    title: 'Responde dudas públicas al instante',
     summary:
-      'Administra las respuestas oficiales que aparecen en la página de Preguntas Frecuentes del sitio público.',
+      'Agrega, edita, ordena u oculta preguntas frecuentes que aparecen en /faq sin depender de código.',
     highlights: [
-      'Organiza las preguntas por categoría (Miedo dental, Horario vespertino, Dentalink y Procedimientos).',
-      'Define el orden de aparición y oculta o reactiva cualquier pregunta sin tener que borrarla.',
-      'El buscador público encuentra coincidencias aunque el paciente escriba sin tildes o con palabras en distinto orden.',
+      'Clasifica por categoría y define el orden exacto de aparición.',
+      'Incluye autoguardado local si sales a mitad de redacción.',
     ],
-    tip: 'Cada vez que recibas una duda repetida por WhatsApp o SAV, agrégala aquí para ahorrar tiempo en futuras consultas.',
+    tip: 'El buscador público encuentra coincidencias aunque el paciente escriba sin tildes.',
+    placement: 'top',
     icon: HelpCircle,
   },
   {
     id: 'recursos',
     section: 'recursos',
+    target: '[data-tour="section-stage"]',
+    targetLabel: 'Guías para pacientes (PDF CADO)',
     shortLabel: 'Guías PDF',
-    eyebrow: 'Módulo 7 · Guías para Pacientes',
-    title: 'Generador de Guías Clínicas en PDF con marca CADO',
+    eyebrow: 'Módulo 7 · Biblioteca Clínica',
+    title: 'Crea guías en texto y genera PDFs con identidad CADO',
     summary:
-      'Redacta indicaciones postoperatorias o preventivas en texto simple y el sistema genera automáticamente un PDF oficial con el diseño, logo y contacto de CADO.',
+      'Redacta indicaciones postoperatorias o de autocuidado y el sistema genera automáticamente un PDF oficial con logo, colores y contacto de CADO.',
     highlights: [
-      'Crea guías nuevas o edita las existentes separando las indicaciones por secciones y líneas.',
-      'Toda guía nueva o editada queda como borrador privado hasta que la previsualices y confirmes «Revisar y publicar».',
-      'Puedes retirar una guía de la biblioteca pública en cualquier momento con efecto inmediato.',
+      'Si cierras el editor sin terminar, tu borrador queda guardado automáticamente para retomarlo en un clic.',
+      'Toda guía nueva o editada queda privada hasta que la previsualices y confirmes «Revisar y publicar».',
     ],
-    tip: 'Las guías publicadas aparecen al instante en la sección «Guía para pacientes» del sitio web para lectura online o descarga.',
+    tip: 'Las guías publicadas aparecen de inmediato en «Guía para pacientes» en la barra de navegación.',
+    placement: 'top',
     icon: BookOpen,
   },
   {
     id: 'testimonios',
     section: 'testimonios',
+    target: '[data-tour="section-stage"]',
+    targetLabel: 'Gestor de Testimonios',
     shortLabel: 'Testimonios',
     eyebrow: 'Módulo 8 · Confianza Real',
-    title: 'Reseñas y testimonios de pacientes',
+    title: 'Sube capturas de reseñas con compresión WebP automática',
     summary:
-      'Gestiona capturas de reseñas verificadas de Google para mostrarlas en la portada de www.cadocalama.cl.',
+      'Arrastra capturas de Google (PNG, JPG, WebP, AVIF, GIF o TIFF hasta 4 MB): la plataforma elimina metadatos EXIF y las convierte a WebP optimizado.',
     highlights: [
-      'Al subir una captura, el servidor elimina metadatos EXIF y genera variantes ligeras en WebP de forma segura.',
-      'Las capturas permanecen privadas hasta que tú decidas publicarlas; si las retiras, dejan de servirse públicamente de inmediato.',
-      'Cada profesional administra sus propias reseñas con total aislamiento.',
+      'Puedes guardar como borrador o publicar directo en la portada en un solo clic.',
+      'Edita el título o transcripción en cualquier momento sin volver a subir la captura.',
     ],
-    tip: 'Recorta la captura priorizando el texto legible de la reseña para que se vea nítida tanto en computador como en teléfono.',
+    tip: 'También autoguarda el título y transcripción si cambias de vista antes de subir la imagen.',
+    placement: 'top',
     icon: MessageCircle,
   },
   {
     id: 'integraciones',
     section: 'integraciones',
-    shortLabel: 'Integraciones',
-    eyebrow: 'Módulo 9 · Google Calendar & Meet',
-    title: 'Vinculación con tu Google Calendar y Google Meet',
+    target: '[data-tour="section-stage"]',
+    targetLabel: 'Integración Google Calendar & Meet',
+    shortLabel: 'Google',
+    eyebrow: 'Módulo 9 · Videollamadas Automáticas',
+    title: 'Conecta tu Google Calendar para crear salas Meet',
     summary:
-      'Conecta tu cuenta de Google para que cada nueva reserva SAV cree automáticamente el evento en tu calendario y envíe el enlace de Google Meet al paciente.',
+      'Vincula tu cuenta de Google para que cada nueva reserva SAV agende automáticamente el evento y envíe el enlace de Google Meet al paciente.',
     highlights: [
-      'Haz clic en «Vincular cuenta de Google Calendar» para autorizar tu calendario principal en segundos.',
-      'Si una cita quedó pendiente por un corte de red, usa «Reintentar sincronización pendiente» para completarla.',
-      'Puedes re-conectar o desvincular tu cuenta en cualquier momento: las credenciales guardadas se eliminan de inmediato.',
+      'Usa «Reintentar sincronización pendiente» si alguna cita quedó en espera por un corte externo.',
+      'Puedes re-conectar o desvincular tu cuenta en cualquier momento.',
     ],
-    tip: '¡Listo! Ya conoces toda la Intranet Clínica de CADO. Si necesitas repasar algún módulo más adelante, haz clic en «Tour guiado» arriba.',
+    tip: '¡Recorrido completado! Ya dominas toda la Intranet Clínica de CADO.',
+    placement: 'top',
     icon: Video,
   },
 ];
+
+interface SpotlightBox {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
 
 export function AdminTour({
   open,
@@ -218,27 +289,115 @@ export function AdminTour({
   doctorName?: string;
 }) {
   const [stepIndex, setStepIndex] = useState(0);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<SpotlightBox | null>(null);
+  const [viewport, setViewport] = useState({ width: 1280, height: 800 });
+  const cardRef = useRef<HTMLDivElement>(null);
+
   const step = TOUR_STEPS[stepIndex] ?? TOUR_STEPS[0];
   const Icon = step.icon;
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === TOUR_STEPS.length - 1;
   const progress = Math.round(((stepIndex + 1) / TOUR_STEPS.length) * 100);
 
+  const measureTarget = useCallback((selector: string, scroll: boolean): boolean => {
+    if (typeof window === 'undefined') return false;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    setViewport({ width: vw, height: vh });
+
+    const el = document.querySelector(selector) as HTMLElement | null;
+    if (!el) {
+      setBox(null);
+      return false;
+    }
+
+    if (scroll) {
+      const rectBefore = el.getBoundingClientRect();
+      const tall = rectBefore.height > vh * 0.6;
+      el.scrollIntoView({
+        behavior: 'smooth',
+        block: tall ? 'start' : 'center',
+        inline: 'nearest',
+      });
+    }
+
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      setBox(null);
+      return false;
+    }
+
+    const pad = 8;
+    const top = Math.max(8, rect.top - pad);
+    const left = Math.max(8, rect.left - pad);
+    const right = Math.min(vw - 8, rect.right + pad);
+    const bottom = Math.min(vh - 8, rect.bottom + pad);
+    setBox({
+      top,
+      left,
+      width: Math.max(40, right - left),
+      height: Math.max(36, Math.min(bottom - top, vh * 0.56)),
+    });
+    return true;
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     setStepIndex(0);
-    onNavigateSection(TOUR_STEPS[0].section);
-  }, [open, onNavigateSection]);
+  }, [open]);
 
+  // Al cambiar de paso: navegar a la sección real y esperar a que monte el elemento target
   useEffect(() => {
     if (!open) return;
     onNavigateSection(step.section);
-  }, [open, step.section, onNavigateSection]);
+    setBox(null);
 
+    let cancelled = false;
+    let attempts = 0;
+    let settleTimer: ReturnType<typeof setTimeout> | undefined;
+    let pollTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const locate = () => {
+      if (cancelled) return;
+      const found = measureTarget(step.target, attempts === 0);
+      if (found) {
+        // Volver a medir tras completarse el scroll suave
+        settleTimer = setTimeout(() => {
+          if (!cancelled) measureTarget(step.target, false);
+        }, 360);
+        return;
+      }
+      if (attempts < 18) {
+        attempts += 1;
+        pollTimer = setTimeout(locate, 90);
+      }
+    };
+
+    const raf = requestAnimationFrame(locate);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      clearTimeout(pollTimer);
+      clearTimeout(settleTimer);
+    };
+  }, [open, step.section, step.target, stepIndex, onNavigateSection, measureTarget]);
+
+  // Recalcular spotlight ante scroll o resize
   useEffect(() => {
     if (!open) return;
-    dialogRef.current?.focus({ preventScroll: true });
+    const onMove = () => measureTarget(step.target, false);
+    window.addEventListener('resize', onMove);
+    window.addEventListener('scroll', onMove, true);
+    return () => {
+      window.removeEventListener('resize', onMove);
+      window.removeEventListener('scroll', onMove, true);
+    };
+  }, [open, step.target, measureTarget]);
+
+  // Teclado accesible
+  useEffect(() => {
+    if (!open) return;
+    cardRef.current?.focus({ preventScroll: true });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -257,21 +416,121 @@ export function AdminTour({
 
   if (!open) return null;
 
+  // Cálculo inteligente de posición del popover flotante (nunca tapa el target ni se sale de pantalla)
+  const isMobile = viewport.width < 768;
+  const cardWidth = isMobile ? viewport.width - 24 : 430;
+  const estimatedHeight = 420;
+  const gap = 16;
+
+  let cardStyle: React.CSSProperties;
+  if (isMobile || !box) {
+    cardStyle = isMobile
+      ? { left: 12, right: 12, bottom: 12, maxHeight: '62vh' }
+      : {
+          right: 24,
+          bottom: 24,
+          width: cardWidth,
+          maxHeight: 'calc(100vh - 48px)',
+        };
+  } else {
+    const spaceRight = viewport.width - (box.left + box.width);
+    const spaceLeft = box.left;
+    const spaceBottom = viewport.height - (box.top + box.height);
+    const spaceTop = box.top;
+
+    let top = 20;
+    let left = 20;
+
+    if (step.placement === 'right' && spaceRight >= cardWidth + gap + 12) {
+      left = box.left + box.width + gap;
+      top = Math.min(Math.max(16, box.top), viewport.height - estimatedHeight - 16);
+    } else if (step.placement === 'left' && spaceLeft >= cardWidth + gap + 12) {
+      left = box.left - cardWidth - gap;
+      top = Math.min(Math.max(16, box.top), viewport.height - estimatedHeight - 16);
+    } else if (spaceBottom >= 290) {
+      top = box.top + box.height + gap;
+      left = Math.min(Math.max(16, box.left), viewport.width - cardWidth - 16);
+    } else if (spaceTop >= 290) {
+      top = Math.max(16, box.top - estimatedHeight - gap);
+      left = Math.min(Math.max(16, box.left), viewport.width - cardWidth - 16);
+    } else if (spaceRight >= cardWidth + gap) {
+      left = box.left + box.width + gap;
+      top = Math.max(16, viewport.height - estimatedHeight - 20);
+    } else {
+      // Anclado en esquina inferior derecha cuando el módulo ocupa toda la pantalla
+      left = Math.max(16, viewport.width - cardWidth - 24);
+      top = Math.max(16, viewport.height - estimatedHeight - 24);
+    }
+
+    cardStyle = {
+      top: Math.max(16, top),
+      left: Math.max(16, left),
+      width: cardWidth,
+      maxHeight: 'calc(100vh - 32px)',
+    };
+  }
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#513D49]/55 p-4 backdrop-blur-sm sm:p-6"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose(false);
-      }}
-    >
+    <div className="fixed inset-0 z-50 pointer-events-none" role="presentation">
+      {/* CAPA OSCURA CON RECORTE TRANSPARENTE REAL (SPOTLIGHT SVG) */}
+      <svg
+        className="pointer-events-auto fixed inset-0 h-full w-full"
+        width={viewport.width}
+        height={viewport.height}
+        onClick={() => onClose(false)}
+        aria-hidden="true"
+      >
+        <defs>
+          <mask id="cado-tour-spotlight-mask">
+            <rect width="100%" height="100%" fill="white" />
+            {box && (
+              <rect
+                x={box.left}
+                y={box.top}
+                width={box.width}
+                height={box.height}
+                rx={18}
+                fill="black"
+              />
+            )}
+          </mask>
+        </defs>
+        <rect
+          width="100%"
+          height="100%"
+          fill="rgba(42, 29, 38, 0.56)"
+          mask="url(#cado-tour-spotlight-mask)"
+        />
+      </svg>
+
+      {/* ANILLO LUMINOSO MAGENTA SOBRE EL ELEMENTO REAL */}
+      {box && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed rounded-[18px] border-2 border-[#A14B92] shadow-[0_0_0_5px_rgba(161,75,146,0.25),0_12px_40px_rgba(161,75,146,0.28)] transition-all duration-300"
+          style={{
+            top: box.top,
+            left: box.left,
+            width: box.width,
+            height: box.height,
+          }}
+        >
+          <span className="absolute -top-3.5 left-4 inline-flex items-center gap-1 rounded-full bg-[#A14B92] px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-sm">
+            <Crosshair className="h-3 w-3" />
+            {step.targetLabel}
+          </span>
+        </div>
+      )}
+
+      {/* TARJETA FLOTANTE ANCLADA AL MÓDULO */}
       <div
-        ref={dialogRef}
+        ref={cardRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="cado-admin-tour-title"
-        className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-[#E5D3E2] bg-white shadow-[0_28px_90px_rgba(81,61,73,0.32)] outline-none"
+        style={cardStyle}
+        className="pointer-events-auto fixed flex flex-col overflow-hidden rounded-[1.6rem] border border-[#E5D3E2] bg-white shadow-[0_24px_70px_rgba(42,29,38,0.34)] outline-none transition-all duration-300"
       >
         {/* Franja superior bicolor CADO */}
         <div className="flex h-1.5 w-full shrink-0">
@@ -279,51 +538,44 @@ export function AdminTour({
           <div className="w-[35%] bg-[#A14B92]" />
         </div>
 
-        {/* Encabezado */}
-        <div className="relative overflow-hidden border-b border-[#E2E7E7] bg-gradient-to-br from-[#F8EFF6] via-white to-[#F6F8F8] px-6 py-5 sm:px-8 sm:py-6">
-          <div
-            className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-[#A14B92]/10 blur-2xl"
-            aria-hidden="true"
-          />
-          <div className="relative flex items-start justify-between gap-4">
-            <div className="flex items-start gap-3.5">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#A14B92] text-white shadow-sm">
-                <Icon className="h-6 w-6" aria-hidden="true" />
+        {/* Cabecera */}
+        <div className="border-b border-[#E2E7E7] bg-gradient-to-br from-[#F8EFF6] via-white to-[#F6F8F8] px-5 py-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#A14B92] text-white shadow-xs">
+                <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8A3D7D] shadow-xs ring-1 ring-[#E5D3E2]">
-                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8A3D7D] ring-1 ring-[#E5D3E2]">
+                    <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
                     {step.eyebrow}
                   </span>
                   <span className="text-[11px] font-semibold text-[#665D66]">
-                    Paso {stepIndex + 1} de {TOUR_STEPS.length}
+                    {stepIndex + 1}/{TOUR_STEPS.length}
                   </span>
                 </div>
                 <h2
                   id="cado-admin-tour-title"
-                  className="mt-1.5 font-title text-2xl font-semibold leading-tight text-[#513D49] sm:text-3xl"
+                  className="mt-1 font-title text-xl font-semibold leading-snug text-[#513D49]"
                 >
                   {isFirst && doctorName ? `Hola, ${doctorName}` : step.title}
                 </h2>
                 {isFirst && doctorName && (
-                  <p className="mt-0.5 text-xs font-semibold text-[#8A3D7D]">{step.title}</p>
+                  <p className="text-[11px] font-semibold text-[#8A3D7D]">{step.title}</p>
                 )}
               </div>
             </div>
-
             <button
               type="button"
               onClick={() => onClose(false)}
               aria-label="Cerrar tour guiado"
-              className="rounded-xl border border-[#E2E7E7] bg-white p-2 text-[#665D66] transition hover:border-[#A14B92]/40 hover:bg-[#F8EFF6] hover:text-[#513D49]"
+              className="rounded-lg border border-[#E2E7E7] bg-white p-1.5 text-[#665D66] transition hover:bg-[#F8EFF6] hover:text-[#513D49]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-
-          {/* Barra de progreso */}
-          <div className="relative mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#E5D3E2]/70">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#E5D3E2]/70">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#513D49] to-[#A14B92] transition-all duration-300"
               style={{ width: `${progress}%` }}
@@ -331,101 +583,86 @@ export function AdminTour({
           </div>
         </div>
 
-        {/* Contenido desplazable */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 sm:px-8 sm:py-6">
-          <p className="text-sm leading-7 text-[#3B3138]">{step.summary}</p>
+        {/* Cuerpo */}
+        <div className="flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
+          <p className="text-xs leading-6 text-[#3B3138]">{step.summary}</p>
 
-          <div className="rounded-2xl border border-[#E2E7E7] bg-[#F6F8F8] p-4 sm:p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#8A3D7D]">
-              Qué puedes hacer en esta sección
-            </p>
-            <ul className="mt-3 space-y-2.5">
-              {step.highlights.map((item) => (
-                <li key={item} className="flex items-start gap-2.5 text-xs leading-6 text-[#513D49] sm:text-sm">
-                  <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#A14B92]" aria-hidden="true" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ul className="space-y-2 rounded-xl border border-[#E2E7E7] bg-[#F6F8F8] p-3.5">
+            {step.highlights.map((item) => (
+              <li key={item} className="flex items-start gap-2 text-xs leading-5 text-[#513D49]">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A14B92]" aria-hidden="true" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
 
-          <div className="flex items-start gap-3 rounded-2xl border border-[#E5D3E2] bg-[#F8EFF6] p-4">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#A14B92] shadow-xs">
-              <Lightbulb className="h-4 w-4" aria-hidden="true" />
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#E5D3E2] bg-[#F8EFF6] p-3 text-[11px] leading-5 text-[#513D49]">
+            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#A14B92]" aria-hidden="true" />
+            <span>
+              <strong className="text-[#8A3D7D]">Consejo:</strong> {step.tip}
             </span>
-            <div className="text-xs leading-6 text-[#513D49]">
-              <p className="font-bold text-[#8A3D7D]">Consejo práctico</p>
-              <p className="mt-0.5">{step.tip}</p>
-            </div>
           </div>
 
           {/* Saltos directos por módulo */}
-          <div>
-            <p className="mb-2 text-[11px] font-semibold text-[#766C75]">
-              Ir directo a un módulo:
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {TOUR_STEPS.map((item, idx) => {
-                const active = idx === stepIndex;
-                const done = idx < stepIndex;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setStepIndex(idx)}
-                    aria-current={active ? 'step' : undefined}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                      active
-                        ? 'bg-[#A14B92] text-white shadow-xs'
-                        : done
-                          ? 'bg-[#F8EFF6] text-[#8A3D7D] hover:bg-[#E5D3E2]/70'
-                          : 'bg-[#F6F8F8] text-[#665D66] hover:bg-[#E2E7E7]/80'
-                    }`}
-                  >
-                    {idx + 1}. {item.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="flex flex-wrap gap-1">
+            {TOUR_STEPS.map((item, idx) => {
+              const active = idx === stepIndex;
+              const done = idx < stepIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setStepIndex(idx)}
+                  aria-current={active ? 'step' : undefined}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+                    active
+                      ? 'bg-[#A14B92] text-white'
+                      : done
+                        ? 'bg-[#F8EFF6] text-[#8A3D7D] hover:bg-[#E5D3E2]'
+                        : 'bg-[#F6F8F8] text-[#665D66] hover:bg-[#E2E7E7]'
+                  }`}
+                >
+                  {idx + 1}. {item.shortLabel}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Pie de acciones */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E7E7] bg-[#F6F8F8]/80 px-6 py-4 sm:px-8">
+        {/* Controles */}
+        <div className="flex items-center justify-between gap-2 border-t border-[#E2E7E7] bg-[#F6F8F8] px-5 py-3">
           <button
             type="button"
             onClick={() => onClose(false)}
-            className="text-xs font-semibold text-[#665D66] underline-offset-4 hover:text-[#513D49] hover:underline"
+            className="text-[11px] font-semibold text-[#665D66] hover:text-[#513D49] hover:underline"
           >
-            Omitir recorrido
+            Salir
           </button>
-
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {!isFirst && (
               <button
                 type="button"
                 onClick={() => setStepIndex((prev) => Math.max(0, prev - 1))}
-                className="btn-cado-secondary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+                className="btn-cado-secondary inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Anterior</span>
               </button>
             )}
-
             {isLast ? (
               <button
                 type="button"
                 onClick={() => onClose(true)}
-                className="btn-cado-primary inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-semibold shadow-sm"
+                className="btn-cado-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-semibold"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Finalizar tour</span>
+                <span>Finalizar</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => setStepIndex((prev) => Math.min(TOUR_STEPS.length - 1, prev + 1))}
-                className="btn-cado-primary inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-semibold shadow-sm"
+                className="btn-cado-primary inline-flex items-center gap-1 rounded-xl px-4 py-1.5 text-xs font-semibold"
               >
                 <span>Siguiente</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
