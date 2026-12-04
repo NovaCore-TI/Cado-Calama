@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { liveBroker, type LiveOptions, type LiveReason, type LiveResource } from '@/lib/live-updates';
 
 // Refresh data, never remount a page or reset the user's form state.
-export function useLiveUpdates(options: LiveOptions, onRefresh: (resource: LiveResource | null, reason: LiveReason) => void | Promise<void>) {
+// skipInitialConnect: la página ya llegó con datos del servidor, así que la primera
+// conexión del canal no vuelve a pedirlos (las reconexiones sí recargan, para no perder cambios).
+export function useLiveUpdates(options: LiveOptions & { skipInitialConnect?: boolean }, onRefresh: (resource: LiveResource | null, reason: LiveReason) => void | Promise<void>) {
   const callback = useRef(onRefresh);
   callback.current = onRefresh;
   const [connected, setConnected] = useState(false);
-  const { scope = 'public', doctorId, authUserId, enabled = true, pollMs = 30_000 } = options;
+  const { scope = 'public', doctorId, authUserId, enabled = true, pollMs = 30_000, skipInitialConnect = false } = options;
   const resourcesKey = [...new Set(options.resources)].sort().join(',');
   useEffect(() => {
     if (!enabled || !resourcesKey) { setConnected(false); return; }
@@ -19,6 +21,7 @@ export function useLiveUpdates(options: LiveOptions, onRefresh: (resource: LiveR
     let allResources = false;
     let reason: LiveReason = 'poll';
     let debounce: ReturnType<typeof setTimeout> | undefined;
+    let joined = false;
     async function flush() {
       debounce = undefined;
       if (!active) return;
@@ -36,6 +39,11 @@ export function useLiveUpdates(options: LiveOptions, onRefresh: (resource: LiveR
     }
     const refresh = (next: LiveResource | null, source: LiveReason) => {
       if (!active) return;
+      if (source === 'connected') {
+        const first = !joined;
+        joined = true;
+        if (first && skipInitialConnect) return;
+      }
       if (next) resources.add(next);
       else allResources = true;
       reason = source;
@@ -73,6 +81,6 @@ export function useLiveUpdates(options: LiveOptions, onRefresh: (resource: LiveR
       window.removeEventListener('online', resume);
       document.removeEventListener('visibilitychange', resume);
     };
-  }, [scope, doctorId, authUserId, resourcesKey, enabled, pollMs]);
+  }, [scope, doctorId, authUserId, resourcesKey, enabled, pollMs, skipInitialConnect]);
   return enabled && connected;
 }

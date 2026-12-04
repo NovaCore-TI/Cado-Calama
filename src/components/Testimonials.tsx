@@ -28,7 +28,7 @@ function TestimonialImage({ item }: { item: Testimonial }) {
 export function Testimonials({ initialItems }: { initialItems?: Testimonial[] }) {
   const [items, setItems] = useState<Testimonial[]>(initialItems ?? []);
   const [revision, setRevision] = useState(0);
-  useLiveUpdates({ resources: ['testimonials'] }, () => setRevision(value => value + 1));
+  useLiveUpdates({ resources: ['testimonials'], skipInitialConnect: initialItems !== undefined }, () => setRevision(value => value + 1));
   useEffect(() => {
     if (revision === 0 && initialItems !== undefined) return;
     const controller = new AbortController();
