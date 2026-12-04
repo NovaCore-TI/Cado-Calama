@@ -5,6 +5,12 @@ import { Download, FileText, Pencil, Plus, RefreshCw } from "lucide-react";
 import { Modal } from "./Modal";
 import { PdfPreview } from "./PdfPreview";
 import { GuideEditor } from "./GuideEditor";
+import { matchesSearchTerms } from "@/lib/text-search";
+import { usePagedList } from "@/hooks/usePagedList";
+import { ListPagerFooter, ListSearch } from "./admin/ListPager";
+
+// 6 guías = dos filas de tres; el resto se muestra con "Mostrar más".
+const GUIDES_PAGE_SIZE = 6;
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 import { CLINIC } from '@/lib/clinic';
 
@@ -24,6 +30,9 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
   const [reload, setReload] = useState(0);
   // Editor del panel: "nueva" para crear, una guía para editarla, null cerrado.
   const [editing, setEditing] = useState<GuideItem | "nueva" | null>(null);
+  const [query, setQuery] = useState("");
+  const filteredGuides = guides.filter(guide => matchesSearchTerms([guide.titulo, guide.categoria, guide.descripcion], query));
+  const pager = usePagedList(filteredGuides, GUIDES_PAGE_SIZE);
   useLiveUpdates({ scope: admin ? 'staff' : 'public', resources: ['guides'], skipInitialConnect: initialGuides !== undefined }, () => setReload(value => value + 1));
   useEffect(() => {
     if (reload === 0 && initialGuides !== undefined) return;
@@ -89,8 +98,12 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
       </div>}
     </div>
     {!loading && !error && guides.length === 0 && <p className="rounded-3xl border border-[#E2E7E7] bg-white p-7 text-sm">Las guías estarán disponibles después de su revisión profesional.</p>}
+    {guides.length > GUIDES_PAGE_SIZE && <div className="mb-5 max-w-md">
+      <ListSearch value={query} onChange={value => { setQuery(value); pager.reset(); }} label="Buscar guías" placeholder="Buscar por título, categoría o tema…" />
+    </div>}
+    {guides.length > 0 && filteredGuides.length === 0 && <p className="rounded-3xl border border-[#E2E7E7] bg-white p-7 text-sm">No hay guías que coincidan con la búsqueda.</p>}
     <div className="grid gap-6 md:grid-cols-3">
-      {guides.map(guide => <article key={guide.id} className="material-card flex min-w-0 flex-col justify-between rounded-3xl bg-white p-7">
+      {pager.visible.map(guide => <article key={guide.id} className="material-card flex min-w-0 flex-col justify-between rounded-3xl bg-white p-7">
         <div>
           <div className="mb-6 flex flex-wrap items-center justify-between gap-2"><FileText className="h-8 w-8 text-[#A14B92]" aria-hidden="true" /><span className="rounded-full bg-[#F8EFF6] px-3 py-1 text-xs font-semibold text-[#8A3D7D]">{guide.categoria}</span></div>
           <h2 className="font-title text-2xl font-semibold leading-snug">{guide.titulo}</h2>
@@ -106,6 +119,9 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
         </div>
       </article>)}
     </div>
+    {guides.length > GUIDES_PAGE_SIZE && <div className="mx-auto mt-6 max-w-sm">
+      <ListPagerFooter shown={pager.visible.length} total={pager.total} remaining={pager.remaining} pageSize={pager.pageSize} onMore={pager.showMore} noun="guías" />
+    </div>}
     {pendingToggle && <Modal labelledBy="guide-confirm-title" onClose={() => setPendingToggle(null)}>
       <section className="w-full max-w-md space-y-5 rounded-3xl bg-white p-6">
         <h2 id="guide-confirm-title" className="font-title text-2xl font-semibold">

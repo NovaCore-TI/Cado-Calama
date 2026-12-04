@@ -51,6 +51,9 @@ import {
 } from 'lucide-react';
 import { useCado, type Appointment, type BlogPost } from '@/context/CadoContext';
 import { HISTORY_PAGE_SIZE, chileNow, groupByMonth, matchesAppointment, splitInbox } from '@/lib/orientation-inbox';
+import { matchesSearchTerms } from '@/lib/text-search';
+import { usePagedList } from '@/hooks/usePagedList';
+import { ListPagerFooter, ListSearch } from '@/components/admin/ListPager';
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 
 type Section = 'resumen' | 'orientaciones' | 'disponibilidad' | 'derivaciones' | 'contenidos' | 'faq' | 'recursos' | 'testimonios' | 'integraciones';
@@ -242,6 +245,13 @@ function DoctorDashboard() {
   // Citas cerradas en esta visita: siguen a la vista hasta cambiar de pestaña.
   const [recentlyClosed, setRecentlyClosed] = useState<string[]>([]);
   const [inboxMessage, setInboxMessage] = useState('');
+  // Lista de artículos del blog: búsqueda, filtro por estado y de a 8 para que no crezca sin fin.
+  const [postQuery, setPostQuery] = useState('');
+  const [postFilter, setPostFilter] = useState<'todos' | 'publicados' | 'borradores'>('todos');
+  const filteredPosts = blogPosts.filter((post) =>
+    (postFilter === 'todos' || (postFilter === 'publicados') === post.published) &&
+    matchesSearchTerms([post.title, post.category, post.excerpt], postQuery));
+  const postPager = usePagedList(filteredPosts, 8);
 
   // Disponibilidad
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
@@ -2342,8 +2352,25 @@ function DoctorDashboard() {
                   </span>
                 </div>
 
+                <ListSearch value={postQuery} onChange={(value) => { setPostQuery(value); postPager.reset(); }}
+                  label="Buscar artículos registrados" placeholder="Buscar por título o categoría…" />
+                <div role="group" aria-label="Filtrar artículos por estado" className="flex flex-wrap gap-1.5">
+                  {([['todos', 'Todos'], ['publicados', 'Publicados'], ['borradores', 'Borradores']] as const).map(([id, text]) => (
+                    <button key={id} type="button" aria-pressed={postFilter === id}
+                      onClick={() => { setPostFilter(id); postPager.reset(); }}
+                      className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
+                        postFilter === id ? 'bg-[#A14B92] text-white' : 'border border-[#E2E7E7] bg-white text-[#513D49]'
+                      }`}>
+                      {text}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="space-y-3">
-                  {blogPosts.map((post) => (
+                  {filteredPosts.length === 0 && (
+                    <p className="rounded-2xl border border-[#E2E7E7] bg-white p-6 text-center text-xs text-[#766C75]">No hay artículos que coincidan.</p>
+                  )}
+                  {postPager.visible.map((post) => (
                     <article
                       key={post.id}
                       className="rounded-2xl border border-[#E2E7E7] bg-white p-4 space-y-2"
@@ -2406,6 +2433,8 @@ function DoctorDashboard() {
                       </div>
                     </article>
                   ))}
+                  <ListPagerFooter shown={postPager.visible.length} total={postPager.total} remaining={postPager.remaining}
+                    pageSize={postPager.pageSize} onMore={postPager.showMore} noun="artículos" />
                 </div>
               </section>
             </div>
