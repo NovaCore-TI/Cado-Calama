@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
   try {
     const { doctor } = await requireDoctor(request);
     if (Number(request.headers.get('content-length')) > MAX_TESTIMONIAL_BYTES + 65_536) {
-      throw new AccessError(413, 'La imagen debe pesar como máximo 4 MB.');
+      throw new AccessError(413, 'La imagen debe pesar como máximo 5 MB.');
     }
     const form = await request.formData();
     const file = form.get('imagen');
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
     ) {
       throw new AccessError(
         400,
-        'Completa el título, la transcripción y un enlace de Google válido. Usa una imagen PNG, JPG, WebP, AVIF, GIF o TIFF de hasta 4 MB.',
+        'Completa el título, la transcripción y un enlace de Google válido. Usa una imagen PNG, JPG, WebP, AVIF, GIF o TIFF de hasta 5 MB.',
       );
     }
     const bytes = new Uint8Array(await file.arrayBuffer());

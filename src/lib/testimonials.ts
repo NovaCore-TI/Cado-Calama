@@ -1,7 +1,5 @@
 export const TESTIMONIAL_BUCKET = 'cado-testimonios';
-// Límite de entrada de 4 MB (bajo el tope de 4.5 MB de Vercel Functions);
-// el servidor comprime automáticamente cualquier formato soportado a WebP ligero.
-export const MAX_TESTIMONIAL_BYTES = 4 * 1024 * 1024;
+export const MAX_TESTIMONIAL_BYTES = 5 * 1024 * 1024;
 export const TESTIMONIAL_IMAGE_WIDTHS = [384, 640, 960, 1280] as const;
 export const TESTIMONIAL_FIELDS = 'id,titulo,texto_alternativo,source_url,publicado,created_at';
 export function testimonialVariantPath(objectPath: string, width: number): string {

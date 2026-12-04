@@ -53,6 +53,7 @@ const RichTextEditor = dynamic(() => import("@/components/RichTextEditor"), {
   loading: () => <div className="h-48 animate-pulse rounded-2xl border border-[#E2E7E7] bg-white" />,
 });
 import { ACCEPTED_IMAGE_MIME, formatBytes, MAX_BLOG_IMAGE_BYTES } from "@/lib/blog-images";
+import { prepareImageForUpload } from "@/lib/client-image-prep";
 
 import { useState, useEffect, useMemo, useRef, useCallback, type FormEvent } from 'react';
 import Image from 'next/image';
@@ -902,7 +903,7 @@ function DoctorDashboard() {
     if (!file || coverBusy) return;
     if (file.size > MAX_BLOG_IMAGE_BYTES) {
       setCoverFeedback('');
-      setCoverError('La imagen de portada debe pesar como máximo 4 MB.');
+      setCoverError('La imagen de portada debe pesar como máximo 5 MB.');
       return;
     }
     const seq = ++coverUploadSeq.current;
@@ -910,8 +911,9 @@ function DoctorDashboard() {
     setCoverError('');
     setCoverFeedback('Comprimiendo portada a WebP…');
     try {
+      const preparedFile = await prepareImageForUpload(file);
       const form = new FormData();
-      form.set('imagen', file);
+      form.set('imagen', preparedFile);
       form.set('alt', postCoverAlt.trim());
       const res = await fetch('/api/blog/imagen', { method: 'POST', body: form });
       const result = await res.json();
@@ -2509,7 +2511,7 @@ function DoctorDashboard() {
                 <div className="space-y-2 rounded-2xl border border-[#E2E7E7] bg-white p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-[#513D49]">
-                      Imagen de portada (PNG, JPG, WebP, AVIF, GIF o TIFF · máx. 4 MB · compresión automática WebP)
+                      Imagen de portada (PNG, JPG, WebP, AVIF, GIF o TIFF · máx. 5 MB · compresión automática WebP)
                     </p>
                     {postCoverImage && (
                       <button

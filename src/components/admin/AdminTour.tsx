@@ -241,7 +241,7 @@ const TOUR_STEPS: TourStep[] = [
     eyebrow: 'Módulo 8 · Confianza Real',
     title: 'Sube capturas de reseñas con compresión WebP automática',
     summary:
-      'Arrastra capturas de Google (PNG, JPG, WebP, AVIF, GIF o TIFF hasta 4 MB): la plataforma elimina metadatos EXIF y las convierte a WebP optimizado.',
+      'Arrastra capturas de Google (PNG, JPG, WebP, AVIF, GIF o TIFF hasta 5 MB): la plataforma elimina metadatos EXIF y las convierte a WebP optimizado.',
     highlights: [
       'Puedes guardar como borrador o publicar directo en la portada en un solo clic.',
       'Edita el título o transcripción en cualquier momento sin volver a subir la captura.',

@@ -158,12 +158,12 @@ test("Testimonials accept PNG/GIF/TIFF/WebP/AVIF and compress main asset + varia
   const tiffBuf = await sharp({ create: { width: 120, height: 80, channels: 3, background: "#513d49" } }).tiff().toBuffer();
   assert.equal(mod.testimonialImageType(gifBuf)?.mime, "image/gif");
   assert.equal(mod.testimonialImageType(tiffBuf)?.mime, "image/tiff");
-  assert.equal(mod.MAX_TESTIMONIAL_BYTES, 4 * 1024 * 1024);
+  assert.equal(mod.MAX_TESTIMONIAL_BYTES, 5 * 1024 * 1024);
 
   const blogImgMod = loadTs("src/lib/blog-images.ts");
   assert.equal(blogImgMod.detectBlogImageType(gifBuf)?.mime, "image/gif");
   assert.equal(blogImgMod.detectBlogImageType(tiffBuf)?.mime, "image/tiff");
-  assert.equal(blogImgMod.MAX_BLOG_IMAGE_BYTES, 4 * 1024 * 1024);
+  assert.equal(blogImgMod.MAX_BLOG_IMAGE_BYTES, 5 * 1024 * 1024);
 
   const stored = new Map();
   let inserted = null;

@@ -1,7 +1,5 @@
 export const BLOG_IMAGE_BUCKET = "cado-blog-images";
-// Límite de entrada de 4 MB (bajo el tope de 4.5 MB de Vercel Functions);
-// el servidor comprime automáticamente cualquier formato soportado a WebP ligero.
-export const MAX_BLOG_IMAGE_BYTES = 4 * 1024 * 1024;
+export const MAX_BLOG_IMAGE_BYTES = 5 * 1024 * 1024;
 export const BLOG_IMAGE_MAX_DIMENSION = 1280;
 export const BLOG_IMAGE_WEBP_QUALITY = 80;
 export const BLOG_IMAGE_ROUTE_PREFIX = "/api/blog/imagen/";
