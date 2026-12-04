@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { HelpCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog, type ConfirmDialogState } from '@/components/ConfirmDialog';
+import { matchesSearchTerms } from '@/lib/text-search';
+import { usePagedList } from '@/hooks/usePagedList';
+import { ListPagerFooter, ListSearch } from './ListPager';
 
 interface AdminFaqRow {
   id: number;
@@ -25,6 +28,7 @@ const categoryLabel = (id: string) =>
 
 export default function FaqManager() {
   const [items, setItems] = useState<AdminFaqRow[]>([]);
+  const [faqQuery, setFaqQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -205,7 +209,10 @@ export default function FaqManager() {
     });
   }
 
-  const visibleItems = filterCat === 'todas' ? items : items.filter((item) => item.categoria === filterCat);
+  // Filtro por categoría + búsqueda sin tildes; se muestran de a 10 para que la lista no crezca sin fin.
+  const filteredItems = (filterCat === 'todas' ? items : items.filter((item) => item.categoria === filterCat))
+    .filter((item) => matchesSearchTerms([item.pregunta, item.respuesta], faqQuery));
+  const faqPager = usePagedList(filteredItems, 10);
 
   return (
     <div className="grid gap-8 xl:grid-cols-[1.1fr_1.2fr]">
@@ -333,7 +340,7 @@ export default function FaqManager() {
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
-            onClick={() => setFilterCat('todas')}
+            onClick={() => { setFilterCat('todas'); faqPager.reset(); }}
             className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
               filterCat === 'todas' ? 'bg-[#A14B92] text-white' : 'border border-[#E2E7E7] bg-white text-[#513D49]'
             }`}
@@ -344,7 +351,7 @@ export default function FaqManager() {
             <button
               key={cat.id}
               type="button"
-              onClick={() => setFilterCat(cat.id)}
+              onClick={() => { setFilterCat(cat.id); faqPager.reset(); }}
               className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
                 filterCat === cat.id ? 'bg-[#A14B92] text-white' : 'border border-[#E2E7E7] bg-white text-[#513D49]'
               }`}
@@ -354,15 +361,18 @@ export default function FaqManager() {
           ))}
         </div>
 
+        <ListSearch value={faqQuery} onChange={(value) => { setFaqQuery(value); faqPager.reset(); }}
+          label="Buscar preguntas registradas" placeholder="Buscar en preguntas y respuestas…" />
+
         {loading ? (
           <p role="status" className="py-6 text-xs text-[#766C75]">Cargando preguntas frecuentes…</p>
-        ) : visibleItems.length === 0 ? (
+        ) : filteredItems.length === 0 ? (
           <p className="rounded-2xl border border-[#E2E7E7] bg-white p-6 text-center text-xs text-[#766C75]">
-            No hay preguntas registradas en esta categoría.
+            {faqQuery.trim() ? 'No hay preguntas que coincidan con la búsqueda.' : 'No hay preguntas registradas en esta categoría.'}
           </p>
         ) : (
           <div className="space-y-3">
-            {visibleItems.map((item) => (
+            {faqPager.visible.map((item) => (
               <article
                 key={item.id}
                 className="space-y-2 rounded-2xl border border-[#E2E7E7] bg-white p-4"
@@ -411,6 +421,8 @@ export default function FaqManager() {
                 </div>
               </article>
             ))}
+            <ListPagerFooter shown={faqPager.visible.length} total={faqPager.total} remaining={faqPager.remaining}
+              pageSize={faqPager.pageSize} onMore={faqPager.showMore} noun="preguntas" />
           </div>
         )}
       </section>
