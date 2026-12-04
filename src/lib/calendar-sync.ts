@@ -93,7 +93,7 @@ export async function synchronizeAppointment(id: string): Promise<SyncOutcome> {
       .update({
         estado_sync: nextSyncState,
         calendar_event_id: result.eventId || row.calendar_event_id,
-        meet_link: result.meetLink ?? row.meet_link ?? "",
+        meet_link: result.meetLink || row.meet_link || "",
         intentos_sync: nextAttempts,
       })
       .eq("id", id)
@@ -106,6 +106,19 @@ export async function synchronizeAppointment(id: string): Promise<SyncOutcome> {
     if (updateError) throw updateError;
     if (!updated) {
       keepBackoffUntil = null;
+      // Si se creó un evento en Google pero la cita cambió/se canceló mientras estaba en vuelo,
+      // asegurar que un nuevo reintento reconcilie (cancele o reprograme) el evento recién creado.
+      if (result.ok && result.eventId && row.estado_atencion === "Programada") {
+        await db
+          .from("orientaciones_citas")
+          .update({
+            calendar_event_id: result.eventId,
+            estado_sync: "Pendiente_Reintento",
+            sync_lock_until: null,
+          })
+          .eq("id", id)
+          .eq("estado_sync", "Sincronizado");
+      }
       return { status: "skipped" };
     }
     if (!success) {

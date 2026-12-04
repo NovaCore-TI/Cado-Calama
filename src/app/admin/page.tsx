@@ -1,5 +1,4 @@
 'use client';
-import { GuideLibrary } from "@/components/GuideLibrary";
 import dynamic from "next/dynamic";
 import { articlePlainText } from "@/lib/article-content";
 import { standardSlotsForDate, standardWeekSlots, saveSlotBatch } from "@/lib/agenda-batch";
@@ -16,12 +15,15 @@ import { ArticlePreviewModal, DeleteArticleModal } from "@/components/admin/Arti
 import { DerivacionesSection } from "@/components/admin/DerivacionesSection";
 import { IntegracionesSection } from "@/components/admin/IntegracionesSection";
 import { ConfirmDialog, type ConfirmDialogState } from "@/components/ConfirmDialog";
+import type { AdminTourSection } from "@/components/admin/AdminTour";
+const GuideLibrary = dynamic(() => import("@/components/GuideLibrary").then((m) => m.GuideLibrary), { ssr: false });
+const AdminTour = dynamic(() => import("@/components/admin/AdminTour"), { ssr: false });
 const TestimonialManager = dynamic(() => import("@/components/TestimonialManager"));
 const FaqManager = dynamic(() => import("@/components/admin/FaqManager"));
 const RichTextEditor = dynamic(() => import("@/components/RichTextEditor"), { ssr: false });
 import { formatBytes } from "@/lib/blog-images";
 
-import { useState, useEffect, useMemo, useRef, type FormEvent } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, type FormEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -278,6 +280,10 @@ function DoctorDashboard() {
   const [postCoverAlt, setPostCoverAlt] = useState('');
   const [coverBusy, setCoverBusy] = useState(false);
   const [coverFeedback, setCoverFeedback] = useState('');
+  const [coverError, setCoverError] = useState('');
+  const coverUploadSeq = useRef(0);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourBannerDismissed, setTourBannerDismissed] = useState(true);
   const [postFieldErrors, setPostFieldErrors] = useState<{ title?: string; slug?: string; content?: string }>({});
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -286,7 +292,11 @@ function DoctorDashboard() {
   const [deleteError, setDeleteError] = useState('');
   const [restoredArticle, setRestoredArticle] = useState<OfflineArticle | null>(null);
   const editingBaseline = useRef<string | null>(null);
-  const hasUnsavedChanges = postDirty && (Boolean(editingPostId) || Boolean(postTitle || postSlug || postExcerpt || articlePlainText(postContent).trim()) || postCategory !== 'Cuidados');
+  const hasUnsavedChanges =
+    postDirty &&
+    (Boolean(editingPostId) ||
+      Boolean(postTitle || postSlug || postExcerpt || postCoverImage || postCoverAlt || articlePlainText(postContent).trim()) ||
+      postCategory !== 'Cuidados');
   const hasPendingOffline = Boolean(offlineChanges.article || Object.keys(offlineChanges.derivations ?? {}).length);
   const editor = useRef({ hasUnsavedChanges, restoredArticle });
   editor.current = { hasUnsavedChanges, restoredArticle };
@@ -348,9 +358,11 @@ function DoctorDashboard() {
             confirm(current => clearSyncedArticle(current, draft));
             confirmed = true;
             if (JSON.stringify(editor.current.restoredArticle) === signature) {
+              coverUploadSeq.current += 1;
               editingBaseline.current = null;
               setRestoredArticle(null);
               setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent('');
+              setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setCoverError(''); setPostFieldErrors({});
               setPostCategory('Cuidados'); setPostDirty(false); setPostMessage('Borrador sincronizado con el servidor.');
             }
           } else if (result === 'review') {
@@ -408,8 +420,9 @@ function DoctorDashboard() {
     return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', leave, true); };
   }, [hasUnsavedChanges]);
   function resetPostEditor() {
+    coverUploadSeq.current += 1;
     editingBaseline.current = null;
-    setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setPostFieldErrors({}); setPostCategory('Cuidados'); setPostDirty(false); setPostMessage(''); setRestoredArticle(null);
+    setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setCoverError(''); setPostFieldErrors({}); setPostCategory('Cuidados'); setPostDirty(false); setPostMessage(''); setRestoredArticle(null);
   }
   function requestDiscard(afterDiscard?: () => void) {
     if (postSaving.current) return;
@@ -487,16 +500,46 @@ function DoctorDashboard() {
         detail: 'No podrá volver a «Programada» y pasará automáticamente al Historial.',
         confirmLabel: `Sí, marcar como ${next}`,
         tone: next === 'Cancelada' ? 'danger' : 'primary',
-        onConfirm: () => {
+        onConfirm: async () => {
+          const ok = await updateAppointmentStatus(app.id, next);
+          if (!ok) return;
           setRecentlyClosed((prev) => (prev.includes(app.id) ? prev : [...prev, app.id]));
           setInboxMessage(`${app.patientName}: marcada como "${next}". Se moverá al Historial al cambiar de pestaña.`);
-          updateAppointmentStatus(app.id, next);
         },
       });
       return;
     }
-    updateAppointmentStatus(app.id, next);
+    void updateAppointmentStatus(app.id, next);
   }
+
+  // Tour guiado de la intranet (se sugiere una vez por profesional y siempre accesible arriba)
+  useEffect(() => {
+    const id = doctorUser?.id;
+    if (!id) return;
+    try {
+      setTourBannerDismissed(localStorage.getItem(`cado_admin_tour_seen_v1_${id}`) === '1');
+    } catch {
+      setTourBannerDismissed(true);
+    }
+  }, [doctorUser?.id]);
+
+  const markTourSeen = useCallback(() => {
+    setTourBannerDismissed(true);
+    const id = doctorUser?.id;
+    if (!id) return;
+    try {
+      localStorage.setItem(`cado_admin_tour_seen_v1_${id}`, '1');
+    } catch {}
+  }, [doctorUser?.id]);
+
+  const handleTourNavigate = useCallback((nextSection: AdminTourSection) => {
+    setSection(nextSection);
+  }, []);
+
+  const handleCloseTour = useCallback(() => {
+    setTourOpen(false);
+    markTourSeen();
+  }, [markTourSeen]);
 
   // Integración Google Calendar & Meet (RF-13)
   const [googleDoctor, setGoogleDoctor] = useState<{
@@ -595,7 +638,7 @@ function DoctorDashboard() {
 
   async function handleSavePost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (postSaving.current) return;
+    if (postSaving.current || coverBusy) return;
     if (!online) { saveLocalArticle(); return; }
     const text = articlePlainText(postContent).trim();
     const trimmedTitle = postTitle.trim();
@@ -647,9 +690,10 @@ function DoctorDashboard() {
       const saved = editingPostId ? await updateBlogPost(editingPostId, content) : await addBlogPost({ ...content, author: doctorUser?.nombre || 'Profesional CADO', readTime: '2 min de lectura', published: false });
       if (!saved) { setPostMessage('No se pudo guardar. Tu texto continúa en el editor.'); return; }
       const cleaned = !syncedCopy || keepOffline(current => clearSyncedArticle(current, syncedCopy));
+      coverUploadSeq.current += 1;
       editingBaseline.current = null;
       setRestoredArticle(null);
-      setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setPostCategory('Cuidados'); setPostDirty(false);
+      setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setCoverError(''); setPostCategory('Cuidados'); setPostDirty(false);
       setPostMessage(cleaned ? 'Artículo guardado.' : 'Artículo guardado en el servidor. El navegador no pudo borrar la copia local.');
     } catch { setPostMessage('No se pudo verificar el artículo. Tu borrador sigue disponible.'); }
     finally { postSaving.current = false; setPostBusy(false); }
@@ -703,24 +747,29 @@ function DoctorDashboard() {
         setPostMessage('El artículo cambió en el servidor. Puedes recuperar el texto como un borrador nuevo.');
         return;
       }
+      coverUploadSeq.current += 1;
       setEditingPostId(asNew ? null : article.id);
       editingBaseline.current = asNew ? null : article.baseline;
       setPostTitle(article.title); setPostSlug(asNew ? '' : article.slug);
       setPostExcerpt(article.excerpt); setPostContent(article.content); setPostCategory(article.category);
+      setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setCoverError(''); setPostFieldErrors({});
       setRestoredArticle(article); setPostDirty(false);
       setPostMessage('Borrador recuperado. Puedes revisarlo antes de enviarlo.');
     });
   }
   function editPost(post: BlogPost) {
     requestDiscard(() => {
+      coverUploadSeq.current += 1;
       editingBaseline.current = articleVersion(post);
-      setEditingPostId(post.id); setPostTitle(post.title); setPostSlug(post.slug); setPostCategory(post.category); setPostExcerpt(post.excerpt); setPostContent(post.content); setPostCoverImage(post.coverImage || ''); setPostCoverAlt(post.coverAlt || ''); setCoverFeedback(''); setPostFieldErrors({}); setPostDirty(false);
+      setEditingPostId(post.id); setPostTitle(post.title); setPostSlug(post.slug); setPostCategory(post.category); setPostExcerpt(post.excerpt); setPostContent(post.content); setPostCoverImage(post.coverImage || ''); setPostCoverAlt(post.coverAlt || ''); setCoverFeedback(''); setCoverError(''); setPostFieldErrors({}); setPostDirty(false);
       window.scrollTo({ top: 300, behavior: 'smooth' });
     });
   }
   async function handleUploadCoverImage(file: File | undefined) {
     if (!file || coverBusy) return;
+    const seq = ++coverUploadSeq.current;
     setCoverBusy(true);
+    setCoverError('');
     setCoverFeedback('Comprimiendo portada a WebP…');
     try {
       const form = new FormData();
@@ -731,13 +780,16 @@ function DoctorDashboard() {
       if (!res.ok || !result.ok || !result.url) {
         throw new Error(result.error || 'No se pudo comprimir la portada.');
       }
+      if (coverUploadSeq.current !== seq) return;
       setPostCoverImage(result.url);
       setPostDirty(true);
       setCoverFeedback(`Comprimida a WebP (${formatBytes(result.originalBytes)} → ${formatBytes(result.compressedBytes)} · -${result.savedPercent} %).`);
     } catch (error) {
-      setCoverFeedback(error instanceof Error ? error.message : 'No se pudo subir la imagen.');
+      if (coverUploadSeq.current !== seq) return;
+      setCoverFeedback('');
+      setCoverError(error instanceof Error ? error.message : 'No se pudo subir la imagen.');
     } finally {
-      setCoverBusy(false);
+      if (coverUploadSeq.current === seq) setCoverBusy(false);
     }
   }
   async function mutatePost(action: () => Promise<boolean>) {
@@ -923,30 +975,16 @@ function DoctorDashboard() {
     }
   }
 
-  function handleClearPastSlots() {
-    const pastSlots = availableSlots.filter((slot) => {
-      const [d] = slot.split('|');
-      return d < today;
-    });
-    if (pastSlots.length === 0) {
-      setAgendaMessage('No hay bloques de fechas pasadas para limpiar.');
-      return;
-    }
-    setConfirmDialog({
-      title: 'Limpiar bloques pasados',
-      message: `¿Deseas eliminar ${pastSlots.length} bloque(s) anteriores a hoy?`,
-      confirmLabel: 'Eliminar bloques',
-      tone: 'danger',
-      onConfirm: async () => {
-        await saveAgenda(pastSlots);
-      },
-    });
-  }
-
   async function handleGenerateWeek() {
     const occupied = appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`);
     await saveAgenda(standardWeekSlots(availableSlots, blockedDates, occupied));
   }
+
+  const maxSlotDate = useMemo(() => {
+    const [y, m, d] = today.split('-').map(Number);
+    const max = new Date(Date.UTC(y, m - 1, d + 30));
+    return `${max.getUTCFullYear()}-${String(max.getUTCMonth() + 1).padStart(2, '0')}-${String(max.getUTCDate()).padStart(2, '0')}`;
+  }, [today]);
 
   function handleClearDateSlots(dateStr: string) {
     const dateSlots = availableSlots.filter((s) => s.startsWith(`${dateStr}|`));
@@ -1254,6 +1292,16 @@ function DoctorDashboard() {
 
             <button
               type="button"
+              onClick={() => setTourOpen(true)}
+              aria-label="Abrir tour guiado de la intranet"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5D3E2] bg-[#F8EFF6] px-3 py-1.5 text-xs font-semibold text-[#8A3D7D] transition hover:border-[#A14B92]/50 hover:bg-[#F1DFEE]"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
+              <span className="hidden sm:inline">Tour guiado</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleRefreshBackend}
               disabled={isRefreshing}
               aria-label="Actualizar vista del panel"
@@ -1279,6 +1327,43 @@ function DoctorDashboard() {
 
         {/* CUERPO PRINCIPAL SEGÚN SECCIÓN */}
         <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-9 sm:py-10">
+          {!tourBannerDismissed && !tourOpen && (
+            <aside
+              aria-label="Bienvenida al tour de la intranet"
+              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E5D3E2] bg-gradient-to-r from-[#F8EFF6] via-white to-[#F8EFF6] px-5 py-4 shadow-xs"
+            >
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#A14B92] text-white shadow-xs">
+                  <Sparkles className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-[#513D49]">
+                    ¿Primera vez en la Intranet Clínica de CADO?
+                  </p>
+                  <p className="text-xs leading-5 text-[#665D66]">
+                    Recorre cada módulo en 1 minuto: agenda SAV, disponibilidad, guías PDF, blog, testimonios y Google Calendar.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTourOpen(true)}
+                  className="btn-cado-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Iniciar tour</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={markTourSeen}
+                  className="btn-cado-secondary rounded-xl px-3 py-2 text-xs font-semibold"
+                >
+                  Omitir
+                </button>
+              </div>
+            </aside>
+          )}
           {googleNotification && (
             <aside
               aria-label="Notificación de Google Calendar"
@@ -1658,15 +1743,6 @@ function DoctorDashboard() {
                     <Zap className="h-3.5 w-3.5" />
                     <span>Generar semana estándar (L–S 19:00–19:45)</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={handleClearPastSlots}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#766C75] hover:border-red-300 hover:text-red-700 hover:bg-red-50 transition"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>Limpiar fechas pasadas</span>
-                  </button>
                 </div>
               </div>
 
@@ -1690,6 +1766,7 @@ function DoctorDashboard() {
                       <input
                         type="date"
                         min={today}
+                        max={maxSlotDate}
                         value={newSlotDate}
                         onChange={(e) => setNewSlotDate(e.target.value)}
                         className="mt-1 w-full rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-normal outline-none focus:border-[#A14B92]"
@@ -2264,7 +2341,11 @@ function DoctorDashboard() {
                       accept="image/png,image/jpeg,image/webp"
                       disabled={postBusy || coverBusy}
                       aria-label="Subir imagen de portada del artículo"
-                      onChange={(e) => void handleUploadCoverImage(e.target.files?.[0])}
+                      onChange={(e) => {
+                        const selectedFile = e.target.files?.[0];
+                        e.target.value = '';
+                        void handleUploadCoverImage(selectedFile);
+                      }}
                       className="text-xs text-[#513D49] file:mr-2 file:rounded-lg file:border-0 file:bg-[#A14B92] file:px-3 file:py-1.5 file:text-xs font-semibold file:text-white hover:file:bg-[#8A3D7D]"
                     />
                     <input
@@ -2277,6 +2358,7 @@ function DoctorDashboard() {
                     />
                   </div>
                   {coverFeedback && <p role="status" className="text-[11px] font-medium text-emerald-800">{coverFeedback}</p>}
+                  {coverError && <p role="alert" className="text-[11px] font-medium text-red-700">{coverError}</p>}
                   {postCoverImage && (
                     <img
                       src={postCoverImage}
@@ -2332,10 +2414,10 @@ function DoctorDashboard() {
                   )}
                   <button
                     type="submit"
-                    disabled={postBusy}
+                    disabled={postBusy || coverBusy}
                     className="btn-cado-primary rounded-xl px-6 py-2.5 text-xs font-semibold shadow-md disabled:opacity-60"
                   >
-                    {postBusy ? 'Guardando…' : !online ? 'Guardar borrador en este dispositivo' : editingPostId ? 'Guardar cambios' : 'Crear artículo borrador'}
+                    {coverBusy ? 'Subiendo portada…' : postBusy ? 'Guardando…' : !online ? 'Guardar borrador en este dispositivo' : editingPostId ? 'Guardar cambios' : 'Crear artículo borrador'}
                   </button>
                 </div>
                 </fieldset>
@@ -2486,6 +2568,14 @@ function DoctorDashboard() {
       )}
       {confirmDialog && (
         <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
+      )}
+      {tourOpen && (
+        <AdminTour
+          open={tourOpen}
+          onClose={handleCloseTour}
+          onNavigateSection={handleTourNavigate}
+          doctorName={doctorUser?.nombre}
+        />
       )}
     </div>
   );

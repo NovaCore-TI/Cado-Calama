@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { articlePlainText } from "@/lib/article-content";
+import { matchesSearchTerms } from "@/lib/text-search";
 import type { BlogPost } from '@/context/CadoContext';
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 import {
@@ -63,14 +64,12 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
   const categories = ['Todos', 'Miedo Dental', 'Cuidados', 'Bruxismo', 'Urgencias'];
 
   const filteredPosts = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
     return blogPosts.filter((post) => {
       const matchCat = selectedCategory === 'Todos' || post.category === selectedCategory;
-      const matchQuery =
-        !q ||
-        post.title.toLowerCase().includes(q) ||
-        post.excerpt.toLowerCase().includes(q) ||
-        articlePlainText(post.content).toLowerCase().includes(q);
+      const matchQuery = matchesSearchTerms(
+        [post.title, post.excerpt, articlePlainText(post.content)],
+        searchQuery,
+      );
       return matchCat && matchQuery && post.published;
     });
   }, [blogPosts, selectedCategory, searchQuery]);

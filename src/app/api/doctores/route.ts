@@ -7,21 +7,22 @@ import {
   requireDoctor,
 } from "@/lib/doctor-auth";
 import {
-  getDoctorGoogleCredentials,
+  getDoctorGoogleStatus,
   removeDoctorGoogleCredentials,
 } from "@/lib/google-tokens-store";
 export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   try {
     const { doctor } = await requireDoctor(request);
-    const credentials = await getDoctorGoogleCredentials(doctor.id);
+    const status = await getDoctorGoogleStatus(doctor.id);
     return privateJson({
       ok: true,
       data: [
         {
           ...doctor,
-          google_conectado: !!credentials,
-          google_email: credentials?.email || null,
+          google_conectado: status.connected,
+          google_email: status.email,
+          google_requiere_revinculacion: status.requiresReconnect,
         },
       ],
       count: 1,

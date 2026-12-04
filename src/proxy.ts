@@ -31,6 +31,7 @@ export async function proxy(request: NextRequest) {
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",
+    ...(!development ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 
   const requestHeaders = new Headers(request.headers);
@@ -52,6 +53,13 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api(?:/|$)|_next(?:/|$)|brand(?:/|$)|fonts(?:/|$)|favicon\\.ico$|[^/]+\\.png$|robots\\.txt$|sitemap\\.xml$).*)",
+    {
+      source:
+        "/((?!api(?:/|$)|_next(?:/|$)|brand(?:/|$)|fonts(?:/|$)|favicon\\.ico$|[^/]+\\.png$|robots\\.txt$|sitemap\\.xml$).*)",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
   ],
 };

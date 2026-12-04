@@ -79,6 +79,14 @@ export function createLiveBroker(loadClient: () => Promise<SupabaseClient>) {
             // Refetch on every successful join, including reconnections, to close gaps.
             if (target.connected) subscriber.change(null, 'connected');
           }
+          if (scope !== 'public' && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
+            // Renovar el JWT de Realtime sin destruir el canal para que Supabase reconecte con token vigente.
+            void client.auth.getSession().then(({ data }) => {
+              if (target.active && data.session?.access_token) {
+                void client.realtime.setAuth(data.session.access_token);
+              }
+            }).catch(() => {});
+          }
         });
       } catch {
         if (!target.active) return;

@@ -49,10 +49,17 @@ function formatRevisionDate(iso: string | null): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const year = date.getUTCFullYear();
-  return `${day}/${month}/${year}`;
+  const parts = new Intl.DateTimeFormat("es-CL", {
+    timeZone: "America/Santiago",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value;
+  const day = get("day");
+  const month = get("month");
+  const year = get("year");
+  return day && month && year ? `${day}/${month}/${year}` : null;
 }
 
 export async function generateGuidePdf(guide: GuideDocument): Promise<{ bytes: Buffer; pages: number }> {

@@ -18,6 +18,7 @@ export function DoctorLoginForm() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (pending) return;
     setError("");
     const trimmedEmail = email.trim();
     const nextErrors: { email?: string; password?: string } = {};

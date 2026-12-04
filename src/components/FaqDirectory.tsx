@@ -117,8 +117,21 @@ export function FaqDirectory({ items }: { items: FaqItem[] }) {
         {filteredFaqs.length === 0 ? (
           <div className="p-8 text-center bg-[#F8FAFA] rounded-2xl border border-[#E2E7E7] space-y-4">
             <p className="text-xs text-gray-600">
-              No encontramos preguntas que coincidan con <strong>«{searchTerm}»</strong>.
+              {searchTerm.trim() ? (
+                <>No encontramos preguntas que coincidan con <strong>«{searchTerm.trim()}»</strong>.</>
+              ) : (
+                'No hay preguntas registradas en esta categoría.'
+              )}
             </p>
+            {(searchTerm.trim() || selectedCategory !== 'todas') && (
+              <button
+                type="button"
+                onClick={() => { setSearchTerm(''); setSelectedCategory('todas'); }}
+                className="btn-cado-secondary rounded-xl px-4 py-2 text-xs font-semibold"
+              >
+                Ver todas las preguntas
+              </button>
+            )}
             <a
               href={whatsappUrl('Hola Dr. Beiza, tengo una pregunta específica sobre...')}
               target="_blank"
