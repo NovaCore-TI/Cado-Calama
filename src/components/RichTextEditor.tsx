@@ -4,7 +4,7 @@ import { Node, mergeAttributes } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { parseArticleContent, safeArticleLink } from "@/lib/article-content";
-import { formatBytes, safeBlogImageUrl } from "@/lib/blog-images";
+import { ACCEPTED_IMAGE_MIME, formatBytes, MAX_BLOG_IMAGE_BYTES, safeBlogImageUrl } from "@/lib/blog-images";
 
 const ArticleImageNode = Node.create({
   name: "image",
@@ -137,6 +137,12 @@ export default function RichTextEditor({
 
   const uploadInlineImage = async (file: File | undefined) => {
     if (!file) return;
+    if (file.size > MAX_BLOG_IMAGE_BYTES) {
+      setImageStatus("");
+      setImageError("La imagen debe pesar como máximo 4 MB.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
     setImageBusy(true);
     setImageError("");
     setImageStatus("Comprimiendo imagen a WebP…");
@@ -169,11 +175,11 @@ export default function RichTextEditor({
         `Imagen insertada y comprimida a WebP (${formatBytes(result.originalBytes)} → ${formatBytes(result.compressedBytes)} · -${result.savedPercent} %).`,
       );
       setImageAlt("");
-      if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (error) {
       setImageStatus("");
       setImageError(error instanceof Error ? error.message : "No se pudo subir la imagen.");
     } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
       setImageBusy(false);
     }
   };
@@ -229,7 +235,9 @@ export default function RichTextEditor({
       )}
       {imageOpen && (
         <div className="space-y-2 border-b border-[#E2E7E7] bg-[#F6F8F8] px-3 py-3 text-xs">
-          <p className="font-semibold text-[#513D49]">Insertar imagen (se comprime automáticamente a WebP)</p>
+          <p className="font-semibold text-[#513D49]">
+            Insertar imagen (PNG, JPG, WebP, AVIF, GIF o TIFF · máx. 4 MB · compresión automática a WebP)
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
@@ -243,7 +251,7 @@ export default function RichTextEditor({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp"
+              accept={ACCEPTED_IMAGE_MIME}
               disabled={disabled || imageBusy}
               aria-label="Seleccionar imagen para el artículo"
               onChange={(e) => void uploadInlineImage(e.target.files?.[0])}

@@ -123,8 +123,9 @@ test("Navbar labels /recursos as 'Guía para pacientes' and Privacidad omits RUT
   assert.ok(privacidad.includes("CLINIC.supportEmail"));
 });
 
-test("AdminTour covers all 9 intranet sections cleanly", () => {
+test("AdminTour covers all 9 intranet sections cleanly and all spotlight targets exist in admin/page.tsx", () => {
   const tour = fs.readFileSync("src/components/admin/AdminTour.tsx", "utf8");
+  const adminPage = fs.readFileSync("src/app/admin/page.tsx", "utf8");
   for (const section of [
     "resumen",
     "orientaciones",
@@ -138,4 +139,122 @@ test("AdminTour covers all 9 intranet sections cleanly", () => {
   ]) {
     assert.ok(tour.includes(`section: '${section}'`), `AdminTour should cover section ${section}`);
   }
+  const targets = [...tour.matchAll(/target:\s*'\[data-tour="([^"]+)"\]'/g)].map((m) => m[1]);
+  assert.ok(targets.length >= 10, "AdminTour should target concrete UI landmarks");
+  for (const landmark of new Set(targets)) {
+    assert.ok(
+      adminPage.includes(`data-tour="${landmark}"`),
+      `Missing data-tour="${landmark}" in src/app/admin/page.tsx`,
+    );
+  }
+  // Evita que next/dynamic suspenda al fallback global "Cargando tu espacio CADO…"
+  assert.ok(adminPage.includes("loading: SectionLoadingSkeleton"));
+});
+
+test("Testimonials accept PNG/GIF/TIFF/WebP/AVIF and compress main asset + variants to WebP", async () => {
+  const { default: sharp } = await import("sharp");
+  const mod = loadTs("src/lib/testimonials.ts");
+  const gifBuf = await sharp({ create: { width: 120, height: 80, channels: 3, background: "#a14b92" } }).gif().toBuffer();
+  const tiffBuf = await sharp({ create: { width: 120, height: 80, channels: 3, background: "#513d49" } }).tiff().toBuffer();
+  assert.equal(mod.testimonialImageType(gifBuf)?.mime, "image/gif");
+  assert.equal(mod.testimonialImageType(tiffBuf)?.mime, "image/tiff");
+  assert.equal(mod.MAX_TESTIMONIAL_BYTES, 4 * 1024 * 1024);
+
+  const blogImgMod = loadTs("src/lib/blog-images.ts");
+  assert.equal(blogImgMod.detectBlogImageType(gifBuf)?.mime, "image/gif");
+  assert.equal(blogImgMod.detectBlogImageType(tiffBuf)?.mime, "image/tiff");
+  assert.equal(blogImgMod.MAX_BLOG_IMAGE_BYTES, 4 * 1024 * 1024);
+
+  const stored = new Map();
+  let inserted = null;
+  const db = database((call) => {
+    if (call.table === "testimonios" && call.operation === "insert") {
+      inserted = call.payload;
+      return { data: { ...call.payload, created_at: new Date().toISOString() }, error: null };
+    }
+    return { data: [], error: null };
+  });
+  db.storage = {
+    from: () => ({
+      upload: async (path, body, opts) => {
+        stored.set(path, { body: Buffer.from(body), contentType: opts?.contentType });
+        return { error: null };
+      },
+      remove: async () => ({ error: null }),
+    }),
+  };
+  const realAuth = loadTs("src/lib/doctor-auth.ts");
+  const route = loadTs(
+    "src/app/api/testimonios/route.ts",
+    {
+      "@/lib/server-db": { getServerDatabase: () => db },
+      "@/lib/doctor-auth": { ...realAuth, requireDoctor: async () => ({ doctor: { id: "11111111-1111-4111-8111-111111111111" } }) },
+    },
+    {},
+    { File },
+  );
+
+  const form = new FormData();
+  form.set("imagen", new File([gifBuf], "captura.gif", { type: "image/gif" }));
+  form.set("titulo", "Reseña de paciente feliz");
+  form.set("texto_alternativo", "Excelente atención clínica, me sentí muy tranquilo durante todo el procedimiento.");
+  form.set("source_url", "https://share.google/SSCXxrZCIlUmu1tmX");
+  form.set("publicar_ahora", "true");
+
+  const res = await route.POST(new NextRequest("https://cado.example/api/testimonios", { method: "POST", body: form }));
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(inserted.content_type, "image/webp");
+  assert.equal(inserted.publicado, true);
+  assert.ok(inserted.object_path.endsWith(".webp"));
+  assert.equal(stored.size, 5);
+  for (const [, entry] of stored) {
+    assert.equal(entry.contentType, "image/webp");
+  }
+});
+
+test("Admin autosave isolates drafts per doctor and kind, expires old drafts, and clears cleanly", () => {
+  const store = new Map();
+  const mockWindow = {
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    },
+  };
+  const autosave = loadTs("src/lib/admin-autosave.ts", {}, {}, { window: mockWindow });
+
+  const guideDraft = autosave.writeAutosaveDraft("doc-a", "guide", {
+    guideId: null,
+    titulo: "Cuidados post endodoncia",
+    categoria: "Postoperatorio",
+    descripcion: "Indicaciones clave",
+    sections: [{ heading: "1. Primeras horas", pointsText: "No masticar del lado tratado." }],
+  });
+  assert.ok(guideDraft?.savedAt);
+  assert.equal(autosave.readAutosaveDraft("doc-a", "guide")?.titulo, "Cuidados post endodoncia");
+  // Aislamiento por profesional y por tipo
+  assert.equal(autosave.readAutosaveDraft("doc-b", "guide"), null);
+  assert.equal(autosave.readAutosaveDraft("doc-a", "blog"), null);
+
+  // Borrador vencido (> 7 días) se limpia automáticamente
+  const expiredKey = autosave.autosaveKey("doc-a", "faq");
+  store.set(
+    expiredKey,
+    JSON.stringify({
+      editingId: null,
+      categoria: "miedo",
+      pregunta: "Vieja",
+      respuesta: "Respuesta antigua",
+      orden: 1,
+      activo: true,
+      savedAt: "2020-01-01T00:00:00.000Z",
+    }),
+  );
+  assert.equal(autosave.readAutosaveDraft("doc-a", "faq"), null);
+  assert.equal(store.has(expiredKey), false);
+
+  autosave.clearAutosaveDraft("doc-a", "guide");
+  assert.equal(autosave.readAutosaveDraft("doc-a", "guide"), null);
 });

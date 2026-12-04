@@ -6,6 +6,13 @@ import { ConfirmDialog, type ConfirmDialogState } from '@/components/ConfirmDial
 import { matchesSearchTerms } from '@/lib/text-search';
 import { usePagedList } from '@/hooks/usePagedList';
 import { ListPagerFooter, ListSearch } from './ListPager';
+import {
+  clearAutosaveDraft,
+  formatAutosaveTime,
+  readAutosaveDraft,
+  writeAutosaveDraft,
+  type FaqAutosaveDraft,
+} from '@/lib/admin-autosave';
 
 interface AdminFaqRow {
   id: number;
@@ -26,7 +33,7 @@ const CATEGORIES: { id: AdminFaqRow['categoria']; label: string }[] = [
 const categoryLabel = (id: string) =>
   CATEGORIES.find((cat) => cat.id === id)?.label || id;
 
-export default function FaqManager() {
+export default function FaqManager({ doctorId }: { doctorId?: string }) {
   const [items, setItems] = useState<AdminFaqRow[]>([]);
   const [faqQuery, setFaqQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -41,12 +48,56 @@ export default function FaqManager() {
   const [respuesta, setRespuesta] = useState('');
   const [orden, setOrden] = useState<number>(1);
   const [activo, setActivo] = useState<boolean>(true);
+  const [dirty, setDirty] = useState(false);
+  const [autosavedAt, setAutosavedAt] = useState('');
+  const [savedDraft, setSavedDraft] = useState<FaqAutosaveDraft | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ pregunta?: string; respuesta?: string; orden?: string }>({});
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const editingIdRef = useRef<number | null>(null);
   useEffect(() => {
     editingIdRef.current = editingId;
   }, [editingId]);
+
+  useEffect(() => {
+    setSavedDraft(readAutosaveDraft(doctorId, 'faq'));
+  }, [doctorId]);
+
+  const hasDraftText = Boolean(pregunta.trim() || respuesta.trim());
+  const draftRef = useRef({ editingId, categoria, pregunta, respuesta, orden, activo, dirty, hasDraftText });
+  draftRef.current = { editingId, categoria, pregunta, respuesta, orden, activo, dirty, hasDraftText };
+
+  const persistDraftNow = useCallback(() => {
+    const cur = draftRef.current;
+    if (!cur.dirty || !cur.hasDraftText) return;
+    const saved = writeAutosaveDraft(doctorId, 'faq', {
+      editingId: cur.editingId,
+      categoria: cur.categoria,
+      pregunta: cur.pregunta,
+      respuesta: cur.respuesta,
+      orden: Number(cur.orden) || 0,
+      activo: cur.activo,
+    });
+    if (saved) {
+      setAutosavedAt(saved.savedAt);
+      setSavedDraft(saved);
+    }
+  }, [doctorId]);
+
+  useEffect(() => {
+    if (!dirty || !hasDraftText) return;
+    const timer = setTimeout(persistDraftNow, 500);
+    return () => clearTimeout(timer);
+  }, [editingId, categoria, pregunta, respuesta, orden, activo, dirty, hasDraftText, persistDraftNow]);
+
+  useEffect(() => {
+    const flush = () => persistDraftNow();
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', flush);
+    };
+  }, [persistDraftNow]);
 
   const loadFaqs = useCallback(async () => {
     setError('');
@@ -73,7 +124,14 @@ export default function FaqManager() {
     void loadFaqs();
   }, [loadFaqs]);
 
-  function resetForm(nextItems: AdminFaqRow[] = items) {
+  function resetForm(nextItems: AdminFaqRow[] = items, clearDraft = true) {
+    draftRef.current.dirty = false;
+    setDirty(false);
+    setAutosavedAt('');
+    if (clearDraft) {
+      clearAutosaveDraft(doctorId, 'faq');
+      setSavedDraft(null);
+    }
     setEditingId(null);
     setCategoria('miedo');
     setPregunta('');
@@ -82,6 +140,21 @@ export default function FaqManager() {
     setOrden(nextOrder);
     setActivo(true);
     setFieldErrors({});
+  }
+
+  function restoreFaqDraft() {
+    if (!savedDraft) return;
+    setEditingId(savedDraft.editingId);
+    setCategoria(savedDraft.categoria);
+    setPregunta(savedDraft.pregunta);
+    setRespuesta(savedDraft.respuesta);
+    setOrden(savedDraft.orden);
+    setActivo(savedDraft.activo);
+    setDirty(true);
+    setAutosavedAt(savedDraft.savedAt);
+    setFieldErrors({});
+    setError('');
+    setMessage('Borrador de pregunta recuperado.');
   }
 
   function startEdit(item: AdminFaqRow) {
@@ -232,9 +305,31 @@ export default function FaqManager() {
             {editingId !== null ? 'Editar pregunta frecuente' : 'Nueva pregunta frecuente'}
           </h2>
           <p className="text-xs text-[#766C75]">
-            Los cambios se reflejan automáticamente en la página pública de Preguntas Frecuentes (/faq).
+            Los cambios se reflejan automáticamente en la página pública de Preguntas Frecuentes (/faq). Si sales sin guardar, tu texto queda como borrador local.
           </p>
+          {autosavedAt && dirty && (
+            <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#8A3D7D]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#A14B92]" aria-hidden="true" />
+              Borrador autoguardado localmente · {formatAutosaveTime(autosavedAt)}
+            </p>
+          )}
         </div>
+
+        {savedDraft && !dirty && (
+          <aside aria-label="Borrador autoguardado de pregunta frecuente" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5D3E2] bg-[#F8EFF6] px-4 py-3 text-xs text-[#513D49]">
+            <p>
+              <strong className="text-[#8A3D7D]">Borrador autoguardado:</strong> «{savedDraft.pregunta.trim() || 'Pregunta sin título'}» · {formatAutosaveTime(savedDraft.savedAt)}
+            </p>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={restoreFaqDraft} className="btn-cado-primary rounded-xl px-3 py-1.5 text-xs font-semibold">
+                Recuperar borrador
+              </button>
+              <button type="button" onClick={() => { clearAutosaveDraft(doctorId, 'faq'); setSavedDraft(null); }} className="btn-cado-secondary rounded-xl px-3 py-1.5 text-xs font-semibold">
+                Descartar
+              </button>
+            </div>
+          </aside>
+        )}
 
         <fieldset disabled={busy} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-[1fr_110px]">
@@ -242,7 +337,7 @@ export default function FaqManager() {
               Categoría
               <select
                 value={categoria}
-                onChange={(e) => setCategoria(e.target.value as AdminFaqRow['categoria'])}
+                onChange={(e) => { setCategoria(e.target.value as AdminFaqRow['categoria']); setDirty(true); }}
                 className="mt-1.5 w-full rounded-2xl border border-[#B3BFBF] bg-white p-3 text-sm font-semibold text-[#513D49] outline-none focus:border-[#A14B92]"
               >
                 {CATEGORIES.map((cat) => (
@@ -261,7 +356,7 @@ export default function FaqManager() {
                 max={999}
                 value={orden}
                 aria-invalid={Boolean(fieldErrors.orden) || undefined}
-                onChange={(e) => { setOrden(Number(e.target.value)); setFieldErrors((prev) => ({ ...prev, orden: undefined })); }}
+                onChange={(e) => { setOrden(Number(e.target.value)); setDirty(true); setFieldErrors((prev) => ({ ...prev, orden: undefined })); }}
                 className={`mt-1.5 w-full rounded-2xl border bg-white p-3 text-sm outline-none focus:border-[#A14B92] ${fieldErrors.orden ? 'border-red-500' : 'border-[#B3BFBF]'}`}
               />
               {fieldErrors.orden && <span role="alert" className="mt-1 block text-[11px] font-medium text-red-700">{fieldErrors.orden}</span>}
@@ -275,7 +370,7 @@ export default function FaqManager() {
               maxLength={300}
               value={pregunta}
               aria-invalid={Boolean(fieldErrors.pregunta) || undefined}
-              onChange={(e) => { setPregunta(e.target.value); setFieldErrors((prev) => ({ ...prev, pregunta: undefined })); }}
+              onChange={(e) => { setPregunta(e.target.value); setDirty(true); setFieldErrors((prev) => ({ ...prev, pregunta: undefined })); }}
               placeholder="Ej: ¿Cuánto dura una Sesión de Acercamiento Virtual?"
               className={`mt-1.5 w-full rounded-2xl border bg-white p-3 text-sm outline-none focus:border-[#A14B92] ${fieldErrors.pregunta ? 'border-red-500' : 'border-[#B3BFBF]'}`}
             />
@@ -289,7 +384,7 @@ export default function FaqManager() {
               rows={5}
               value={respuesta}
               aria-invalid={Boolean(fieldErrors.respuesta) || undefined}
-              onChange={(e) => { setRespuesta(e.target.value); setFieldErrors((prev) => ({ ...prev, respuesta: undefined })); }}
+              onChange={(e) => { setRespuesta(e.target.value); setDirty(true); setFieldErrors((prev) => ({ ...prev, respuesta: undefined })); }}
               placeholder="Redacta una respuesta clara y empática para los pacientes..."
               className={`mt-1.5 w-full rounded-2xl border bg-white p-3 text-sm outline-none focus:border-[#A14B92] ${fieldErrors.respuesta ? 'border-red-500' : 'border-[#B3BFBF]'}`}
             />
@@ -300,7 +395,7 @@ export default function FaqManager() {
             <input
               type="checkbox"
               checked={activo}
-              onChange={(e) => setActivo(e.target.checked)}
+              onChange={(e) => { setActivo(e.target.checked); setDirty(true); }}
               className="h-4 w-4 accent-[#A14B92]"
             />
             <span>Visible inmediatamente en la página pública (/faq)</span>

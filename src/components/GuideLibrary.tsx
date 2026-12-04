@@ -15,13 +15,19 @@ const GuideEditor = dynamic(() => import("./GuideEditor").then((m) => m.GuideEdi
 const GUIDES_PAGE_SIZE = 6;
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 import { CLINIC } from '@/lib/clinic';
+import {
+  clearAutosaveDraft,
+  formatAutosaveTime,
+  readAutosaveDraft,
+  type GuideAutosaveDraft,
+} from '@/lib/admin-autosave';
 
 export interface GuideItem {
   id: string; slug: string; titulo: string; categoria: string; descripcion: string;
   contenido: { heading: string; points: string[] }[];
   activo: boolean; revisado_en: string | null; pages: number; bytes: number; fileName: string;
 }
-export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean; initialGuides?: GuideItem[] }) {
+export function GuideLibrary({ admin = false, doctorId, initialGuides }: { admin?: boolean; doctorId?: string; initialGuides?: GuideItem[] }) {
   const [guides, setGuides] = useState<GuideItem[]>(initialGuides ?? []);
   const [loading, setLoading] = useState(initialGuides === undefined);
   const [error, setError] = useState("");
@@ -32,7 +38,14 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
   const [reload, setReload] = useState(0);
   // Editor del panel: "nueva" para crear, una guía para editarla, null cerrado.
   const [editing, setEditing] = useState<GuideItem | "nueva" | null>(null);
+  const [editingDraft, setEditingDraft] = useState<GuideAutosaveDraft | null>(null);
+  const [savedDraft, setSavedDraft] = useState<GuideAutosaveDraft | null>(null);
   const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    if (!admin) return;
+    setSavedDraft(readAutosaveDraft(doctorId, "guide"));
+  }, [admin, doctorId, editing]);
   const filteredGuides = guides.filter(guide => matchesSearchTerms([guide.titulo, guide.categoria, guide.descripcion], query));
   const pager = usePagedList(filteredGuides, GUIDES_PAGE_SIZE);
   useLiveUpdates({ scope: admin ? 'staff' : 'public', resources: ['guides'], skipInitialConnect: initialGuides !== undefined }, () => setReload(value => value + 1));
@@ -86,11 +99,40 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
     finally { setBusy(null); }
   };
   return <>
-    {admin && <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <p className="text-xs leading-5 text-[#665D66]">Crea una guía escribiendo su contenido. Quedará como borrador hasta que la revises y publiques.</p>
-      <button type="button" onClick={() => { setMessage(""); setEditing("nueva"); }} className="btn-cado-primary inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold">
-        <Plus size={16} aria-hidden="true" /> Nueva guía
-      </button>
+    {admin && <div className="mb-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs leading-5 text-[#665D66]">Crea una guía escribiendo su contenido. Quedará como borrador hasta que la revises y publiques.</p>
+        <button type="button" onClick={() => { setMessage(""); setEditingDraft(null); setEditing("nueva"); }} className="btn-cado-primary inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold">
+          <Plus size={16} aria-hidden="true" /> Nueva guía
+        </button>
+      </div>
+      {savedDraft && !editing && (
+        <aside aria-label="Borrador autoguardado de guía" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5D3E2] bg-[#F8EFF6] px-4 py-3 text-xs text-[#513D49]">
+          <p>
+            <strong className="text-[#8A3D7D]">Borrador autoguardado:</strong> «{savedDraft.titulo.trim() || "Guía sin título"}» · {formatAutosaveTime(savedDraft.savedAt)}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const matched = savedDraft.guideId ? guides.find((g) => g.id === savedDraft.guideId) ?? null : null;
+                setEditingDraft(savedDraft);
+                setEditing(matched ?? "nueva");
+              }}
+              className="btn-cado-primary rounded-xl px-3 py-1.5 text-xs font-semibold"
+            >
+              Retomar borrador
+            </button>
+            <button
+              type="button"
+              onClick={() => { clearAutosaveDraft(doctorId, "guide"); setSavedDraft(null); }}
+              className="btn-cado-secondary rounded-xl px-3 py-1.5 text-xs font-semibold"
+            >
+              Descartar
+            </button>
+          </div>
+        </aside>
+      )}
     </div>}
     <div className="min-h-8" aria-live="polite">
       {loading && <p className="text-sm text-[#665D66]">Cargando biblioteca…</p>}
@@ -116,7 +158,7 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
           <p className="text-xs text-[#665D66]">{guide.pages} {guide.pages === 1 ? "página" : "páginas"} · {(guide.bytes / 1024).toFixed(1)} KB · PDF</p>
           <button onClick={() => setSelected(guide)} className="text-sm font-semibold text-[#8A3D7D] underline">Previsualizar guía<span className="sr-only">: {guide.titulo}</span></button>
           <button disabled={!!busy} onClick={() => void download(guide)} className="btn-cado-primary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-60"><Download size={16} />{busy === guide.id ? "Procesando…" : "Descargar guía PDF"}</button>
-          {admin && <button type="button" disabled={!!busy} onClick={() => { setMessage(""); setEditing(guide); }} className="btn-cado-secondary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-60"><Pencil size={14} aria-hidden="true" />Editar texto<span className="sr-only">: {guide.titulo}</span></button>}
+          {admin && <button type="button" disabled={!!busy} onClick={() => { setMessage(""); setEditingDraft(null); setEditing(guide); }} className="btn-cado-secondary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-60"><Pencil size={14} aria-hidden="true" />Editar texto<span className="sr-only">: {guide.titulo}</span></button>}
           {admin && <button disabled={!!busy} onClick={() => setPendingToggle(guide)} className="btn-cado-secondary w-full rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-60">{guide.activo ? "Retirar publicación" : "Revisar y publicar"}</button>}
         </div>
       </article>)}
@@ -145,8 +187,10 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
     {editing && <GuideEditor
       guide={editing === "nueva" ? null : editing}
       categories={[...new Set(guides.map(guide => guide.categoria))]}
-      onClose={() => setEditing(null)}
-      onSaved={text => { setEditing(null); setError(""); setMessage(text); setReload(value => value + 1); }}
+      doctorId={doctorId}
+      initialDraft={editingDraft}
+      onClose={() => { setEditing(null); setEditingDraft(null); }}
+      onSaved={text => { setEditing(null); setEditingDraft(null); setSavedDraft(null); setError(""); setMessage(text); setReload(value => value + 1); }}
     />}
     {selected && <Modal labelledBy="guide-preview-title" onClose={() => setSelected(null)}>
       <section className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-5 sm:p-8">

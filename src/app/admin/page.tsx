@@ -8,6 +8,13 @@ import {
   validSlotTime,
 } from "@/lib/booking-validation";
 import { articleVersion, clearSyncedArticle, clearSyncedDerivation, readDoctorOffline, saveDoctorOffline, type DerivationStatus, type OfflineArticle, type OfflineChanges } from "@/lib/doctor-offline";
+import {
+  clearAutosaveDraft,
+  formatAutosaveTime,
+  readAutosaveDraft,
+  writeAutosaveDraft,
+  type BlogAutosaveDraft,
+} from "@/lib/admin-autosave";
 import { syncOfflineArticle, syncOfflineDerivation } from "@/lib/doctor-offline-sync";
 import { DoctorLoginForm } from "@/components/admin/DoctorLoginForm";
 import { AppointmentDetailModal } from "@/components/admin/AppointmentDetailModal";
@@ -16,12 +23,36 @@ import { DerivacionesSection } from "@/components/admin/DerivacionesSection";
 import { IntegracionesSection } from "@/components/admin/IntegracionesSection";
 import { ConfirmDialog, type ConfirmDialogState } from "@/components/ConfirmDialog";
 import type { AdminTourSection } from "@/components/admin/AdminTour";
-const GuideLibrary = dynamic(() => import("@/components/GuideLibrary").then((m) => m.GuideLibrary), { ssr: false });
-const AdminTour = dynamic(() => import("@/components/admin/AdminTour"), { ssr: false });
-const TestimonialManager = dynamic(() => import("@/components/TestimonialManager"));
-const FaqManager = dynamic(() => import("@/components/admin/FaqManager"));
-const RichTextEditor = dynamic(() => import("@/components/RichTextEditor"), { ssr: false });
-import { formatBytes } from "@/lib/blog-images";
+const SectionLoadingSkeleton = () => (
+  <div role="status" aria-label="Cargando módulo" className="space-y-4 rounded-3xl border border-[#E2E7E7] bg-white p-6 sm:p-8">
+    <div className="h-5 w-44 animate-pulse rounded-full bg-[#F8EFF6]" />
+    <div className="h-8 w-72 animate-pulse rounded-xl bg-[#F6F8F8]" />
+    <div className="grid gap-4 pt-2 sm:grid-cols-2">
+      <div className="h-40 animate-pulse rounded-2xl bg-[#F6F8F8]" />
+      <div className="h-40 animate-pulse rounded-2xl bg-[#F6F8F8]" />
+    </div>
+  </div>
+);
+
+const GuideLibrary = dynamic(
+  () => import("@/components/GuideLibrary").then((m) => m.GuideLibrary),
+  { ssr: false, loading: SectionLoadingSkeleton },
+);
+const AdminTour = dynamic(() => import("@/components/admin/AdminTour"), {
+  ssr: false,
+  loading: () => null,
+});
+const TestimonialManager = dynamic(() => import("@/components/TestimonialManager"), {
+  loading: SectionLoadingSkeleton,
+});
+const FaqManager = dynamic(() => import("@/components/admin/FaqManager"), {
+  loading: SectionLoadingSkeleton,
+});
+const RichTextEditor = dynamic(() => import("@/components/RichTextEditor"), {
+  ssr: false,
+  loading: () => <div className="h-48 animate-pulse rounded-2xl border border-[#E2E7E7] bg-white" />,
+});
+import { ACCEPTED_IMAGE_MIME, formatBytes, MAX_BLOG_IMAGE_BYTES } from "@/lib/blog-images";
 
 import { useState, useEffect, useMemo, useRef, useCallback, type FormEvent } from 'react';
 import Image from 'next/image';
@@ -284,6 +315,8 @@ function DoctorDashboard() {
   const coverUploadSeq = useRef(0);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourBannerDismissed, setTourBannerDismissed] = useState(true);
+  const [autosavedBlogDraft, setAutosavedBlogDraft] = useState<BlogAutosaveDraft | null>(null);
+  const [blogAutosavedAt, setBlogAutosavedAt] = useState('');
   const [postFieldErrors, setPostFieldErrors] = useState<{ title?: string; slug?: string; content?: string }>({});
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -359,6 +392,9 @@ function DoctorDashboard() {
             confirmed = true;
             if (JSON.stringify(editor.current.restoredArticle) === signature) {
               coverUploadSeq.current += 1;
+              clearAutosaveDraft(doctorId, 'blog');
+              setAutosavedBlogDraft(null);
+              setBlogAutosavedAt('');
               editingBaseline.current = null;
               setRestoredArticle(null);
               setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent('');
@@ -419,15 +455,108 @@ function DoctorDashboard() {
     document.addEventListener('click', leave, true);
     return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', leave, true); };
   }, [hasUnsavedChanges]);
-  function resetPostEditor() {
+  // Autoguardado local automático del editor de Blog (evita perder texto si se cierra la pestaña o expira la sesión)
+  useEffect(() => {
+    setAutosavedBlogDraft(readAutosaveDraft(doctorUser?.id, 'blog'));
+  }, [doctorUser?.id]);
+
+  const blogDraftRef = useRef({
+    hasUnsavedChanges,
+    editingPostId,
+    title: postTitle,
+    slug: postSlug,
+    category: postCategory,
+    excerpt: postExcerpt,
+    content: postContent,
+    coverImage: postCoverImage,
+    coverAlt: postCoverAlt,
+  });
+  blogDraftRef.current = {
+    hasUnsavedChanges,
+    editingPostId,
+    title: postTitle,
+    slug: postSlug,
+    category: postCategory,
+    excerpt: postExcerpt,
+    content: postContent,
+    coverImage: postCoverImage,
+    coverAlt: postCoverAlt,
+  };
+
+  const persistBlogDraftNow = useCallback(() => {
+    const cur = blogDraftRef.current;
+    if (!cur.hasUnsavedChanges) return;
+    const saved = writeAutosaveDraft(doctorUser?.id, 'blog', {
+      editingPostId: cur.editingPostId,
+      title: cur.title,
+      slug: cur.slug,
+      category: cur.category,
+      excerpt: cur.excerpt,
+      content: cur.content,
+      coverImage: cur.coverImage,
+      coverAlt: cur.coverAlt,
+    });
+    if (saved) {
+      setBlogAutosavedAt(saved.savedAt);
+      setAutosavedBlogDraft(saved);
+    }
+  }, [doctorUser?.id]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const timer = setTimeout(persistBlogDraftNow, 600);
+    return () => clearTimeout(timer);
+  }, [hasUnsavedChanges, editingPostId, postTitle, postSlug, postCategory, postExcerpt, postContent, postCoverImage, postCoverAlt, persistBlogDraftNow]);
+
+  useEffect(() => {
+    const flush = () => persistBlogDraftNow();
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', flush);
+    };
+  }, [persistBlogDraftNow]);
+
+  function restoreAutosavedBlogDraft() {
+    if (!autosavedBlogDraft) return;
     coverUploadSeq.current += 1;
+    const matched = autosavedBlogDraft.editingPostId
+      ? blogPosts.find((p) => p.id === autosavedBlogDraft.editingPostId)
+      : undefined;
+    setEditingPostId(matched ? matched.id : null);
+    editingBaseline.current = matched ? articleVersion(matched) : null;
+    setPostTitle(autosavedBlogDraft.title);
+    setPostSlug(matched ? autosavedBlogDraft.slug : '');
+    setPostCategory(autosavedBlogDraft.category);
+    setPostExcerpt(autosavedBlogDraft.excerpt);
+    setPostContent(autosavedBlogDraft.content);
+    setPostCoverImage(autosavedBlogDraft.coverImage || '');
+    setPostCoverAlt(autosavedBlogDraft.coverAlt || '');
+    setCoverFeedback('');
+    setCoverError('');
+    setPostFieldErrors({});
+    setRestoredArticle(null);
+    setPostDirty(true);
+    setBlogAutosavedAt(autosavedBlogDraft.savedAt);
+    setPostMessage('Borrador autoguardado recuperado. Puedes continuar editándolo.');
+  }
+
+  function resetPostEditor(clearAutosave = true) {
+    coverUploadSeq.current += 1;
+    blogDraftRef.current.hasUnsavedChanges = false;
+    if (clearAutosave) {
+      clearAutosaveDraft(doctorUser?.id, 'blog');
+      setAutosavedBlogDraft(null);
+    }
+    setBlogAutosavedAt('');
     editingBaseline.current = null;
     setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setCoverError(''); setPostFieldErrors({}); setPostCategory('Cuidados'); setPostDirty(false); setPostMessage(''); setRestoredArticle(null);
   }
   function requestDiscard(afterDiscard?: () => void) {
     if (postSaving.current) return;
     if (!hasUnsavedChanges) {
-      resetPostEditor();
+      resetPostEditor(false);
       afterDiscard?.();
       return;
     }
@@ -437,7 +566,7 @@ function DoctorDashboard() {
       confirmLabel: 'Descartar cambios',
       tone: 'danger',
       onConfirm: () => {
-        resetPostEditor();
+        resetPostEditor(true);
         afterDiscard?.();
       },
     });
@@ -691,6 +820,10 @@ function DoctorDashboard() {
       if (!saved) { setPostMessage('No se pudo guardar. Tu texto continúa en el editor.'); return; }
       const cleaned = !syncedCopy || keepOffline(current => clearSyncedArticle(current, syncedCopy));
       coverUploadSeq.current += 1;
+      blogDraftRef.current.hasUnsavedChanges = false;
+      clearAutosaveDraft(doctorUser?.id, 'blog');
+      setAutosavedBlogDraft(null);
+      setBlogAutosavedAt('');
       editingBaseline.current = null;
       setRestoredArticle(null);
       setEditingPostId(null); setPostTitle(''); setPostSlug(''); setPostExcerpt(''); setPostContent(''); setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setCoverError(''); setPostCategory('Cuidados'); setPostDirty(false);
@@ -767,6 +900,11 @@ function DoctorDashboard() {
   }
   async function handleUploadCoverImage(file: File | undefined) {
     if (!file || coverBusy) return;
+    if (file.size > MAX_BLOG_IMAGE_BYTES) {
+      setCoverFeedback('');
+      setCoverError('La imagen de portada debe pesar como máximo 4 MB.');
+      return;
+    }
     const seq = ++coverUploadSeq.current;
     setCoverBusy(true);
     setCoverError('');
@@ -1194,6 +1332,7 @@ function DoctorDashboard() {
 
         {/* MENÚ DE SECCIONES */}
         <nav
+          data-tour="sidebar-nav"
           aria-label="Secciones del panel clínico"
           className="mt-6 flex flex-wrap gap-1.5 pb-2 lg:mt-8 lg:flex-col"
         >
@@ -1267,7 +1406,7 @@ function DoctorDashboard() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div data-tour="realtime-bar" className="flex items-center gap-3">
             {/* INDICADOR DE REALTIME WEBSOCKETS */}
             <div
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
@@ -1441,7 +1580,7 @@ function DoctorDashboard() {
           )}
           {section === 'resumen' && (
             <div className="space-y-8">
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div data-tour="resumen-kpis" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard
                   label="Orientaciones programadas"
                   value={clinicalUnavailable ? '—' : scheduled}
@@ -1573,7 +1712,7 @@ function DoctorDashboard() {
           {/* SECCIÓN 2: ORIENTACIONES Y FICHAS DE PACIENTES                  */}
           {/* =============================================================== */}
           {section === 'orientaciones' && (
-            <div className="space-y-6">
+            <div data-tour="orientaciones-panel" className="space-y-6">
               {/* PESTAÑAS: POR ATENDER / HISTORIAL */}
               <div role="group" aria-label="Vista de la bandeja" className="inline-flex flex-wrap gap-1 rounded-2xl border border-[#E2E7E7] bg-white p-1">
                 {([
@@ -1734,7 +1873,7 @@ function DoctorDashboard() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-2.5 shrink-0">
+                <div data-tour="disponibilidad-actions" className="flex flex-wrap gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={handleGenerateWeek}
@@ -1747,7 +1886,7 @@ function DoctorDashboard() {
               </div>
 
               {/* PANELES DE ENTRADA Y BLOQUEO DE DÍAS */}
-              <div className="grid gap-6 xl:grid-cols-2">
+              <div data-tour="disponibilidad-manual" className="grid gap-6 xl:grid-cols-2">
                 {/* AGREGAR BLOQUE ESPECÍFICO */}
                 <section className="material-card-tonal rounded-3xl p-6 sm:p-7 space-y-4">
                   <div className="flex items-center gap-2.5">
@@ -2250,19 +2389,34 @@ function DoctorDashboard() {
           {/* SECCIÓN 4: DERIVACIONES A DENTALINK                             */}
           {/* =============================================================== */}
           {section === 'derivaciones' && (
-            <DerivacionesSection derived={derived} clinicalUnavailable={clinicalUnavailable} />
+            <div data-tour="section-stage">
+              <DerivacionesSection derived={derived} clinicalUnavailable={clinicalUnavailable} />
+            </div>
           )}
 
           {/* =============================================================== */}
           {/* SECCIÓN 5: GESTOR DE CONTENIDOS DEL BLOG                        */}
           {/* =============================================================== */}
-          {section === 'testimonios' && <TestimonialManager key={doctorUser?.id} />}
-          {section === 'faq' && <FaqManager />}
-          {section === 'recursos' && <section className="material-card-tonal rounded-3xl p-6 sm:p-8"><GuideLibrary admin /></section>}
+          {section === 'testimonios' && (
+            <div data-tour="section-stage">
+              <TestimonialManager key={doctorUser?.id} />
+            </div>
+          )}
+          {section === 'faq' && (
+            <div data-tour="section-stage">
+              <FaqManager doctorId={doctorUser?.id} />
+            </div>
+          )}
+          {section === 'recursos' && (
+            <section data-tour="section-stage" className="material-card-tonal rounded-3xl p-6 sm:p-8">
+              <GuideLibrary admin doctorId={doctorUser?.id} />
+            </section>
+          )}
           {section === 'contenidos' && (
             <div className="grid gap-8 xl:grid-cols-[1.3fr_1fr]">
               {/* FORMULARIO EDITAR / CREAR */}
               <form
+                data-tour="blog-editor"
                 noValidate
                 onSubmit={handleSavePost}
                 className="material-card-tonal rounded-3xl p-6 sm:p-8 space-y-5"
@@ -2272,9 +2426,41 @@ function DoctorDashboard() {
                     {editingPostId ? 'Editar artículo' : 'Redactar nuevo artículo'}
                   </h2>
                   <p className="text-xs text-[#766C75]">
-                    Guarda un borrador, revisa su vista previa y publícalo cuando esté listo.
+                    Guarda un borrador, revisa su vista previa y publícalo cuando esté listo. Mientras escribes se guarda automáticamente una copia local en este navegador.
                   </p>
+                  {blogAutosavedAt && hasUnsavedChanges && (
+                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#8A3D7D]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#A14B92]" aria-hidden="true" />
+                      Borrador autoguardado localmente · {formatAutosaveTime(blogAutosavedAt)}
+                    </p>
+                  )}
                 </div>
+
+                {autosavedBlogDraft && !hasUnsavedChanges && (
+                  <aside aria-label="Borrador autoguardado de artículo" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5D3E2] bg-[#F8EFF6] px-4 py-3 text-xs text-[#513D49]">
+                    <p>
+                      <strong className="text-[#8A3D7D]">Borrador autoguardado:</strong> «{autosavedBlogDraft.title.trim() || 'Artículo sin título'}» · {formatAutosaveTime(autosavedBlogDraft.savedAt)}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={postBusy}
+                        onClick={restoreAutosavedBlogDraft}
+                        className="btn-cado-primary rounded-xl px-3 py-1.5 text-xs font-semibold"
+                      >
+                        Recuperar borrador
+                      </button>
+                      <button
+                        type="button"
+                        disabled={postBusy}
+                        onClick={() => { clearAutosaveDraft(doctorUser?.id, 'blog'); setAutosavedBlogDraft(null); setBlogAutosavedAt(''); }}
+                        className="btn-cado-secondary rounded-xl px-3 py-1.5 text-xs font-semibold"
+                      >
+                        Descartar
+                      </button>
+                    </div>
+                  </aside>
+                )}
 
                 <fieldset disabled={postBusy} className="space-y-4">
                 <label className="block text-xs font-semibold text-[#513D49]">
@@ -2323,12 +2509,12 @@ function DoctorDashboard() {
                 <div className="space-y-2 rounded-2xl border border-[#E2E7E7] bg-white p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-[#513D49]">
-                      Imagen de portada (opcional · compresión automática WebP)
+                      Imagen de portada (PNG, JPG, WebP, AVIF, GIF o TIFF · máx. 4 MB · compresión automática WebP)
                     </p>
                     {postCoverImage && (
                       <button
                         type="button"
-                        onClick={() => { setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setPostDirty(true); }}
+                        onClick={() => { setPostCoverImage(''); setPostCoverAlt(''); setCoverFeedback(''); setCoverError(''); setPostDirty(true); }}
                         className="text-[11px] font-semibold text-red-600 hover:underline"
                       >
                         Quitar portada
@@ -2338,7 +2524,7 @@ function DoctorDashboard() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/webp"
+                      accept={ACCEPTED_IMAGE_MIME}
                       disabled={postBusy || coverBusy}
                       aria-label="Subir imagen de portada del artículo"
                       onChange={(e) => {
@@ -2526,14 +2712,16 @@ function DoctorDashboard() {
           {/* SECCIÓN 6: INTEGRACIONES Y SERVICIOS BACKEND                    */}
           {/* =============================================================== */}
           {section === 'integraciones' && (
-            <IntegracionesSection
-              supabaseStatus={supabaseStatus}
-              online={online}
-              doctorUser={doctorUser}
-              googleDoctor={googleDoctor}
-              onNotify={setGoogleNotification}
-              onDisconnect={handleDisconnectGoogle}
-            />
+            <div data-tour="section-stage">
+              <IntegracionesSection
+                supabaseStatus={supabaseStatus}
+                online={online}
+                doctorUser={doctorUser}
+                googleDoctor={googleDoctor}
+                onNotify={setGoogleNotification}
+                onDisconnect={handleDisconnectGoogle}
+              />
+            </div>
           )}
         </div>
       </div>
