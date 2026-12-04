@@ -151,6 +151,37 @@ test("AdminTour covers all 9 intranet sections cleanly and all spotlight targets
   assert.ok(adminPage.includes("loading: SectionLoadingSkeleton"));
 });
 
+test("computeTourCardLayout keeps Tour navigation buttons 100% inside viewport across mobile, tablet, laptop, and desktop", () => {
+  const { computeTourCardLayout } = loadTs("src/components/admin/AdminTour.tsx");
+  const viewports = [
+    { width: 360, height: 640 },
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 1092, height: 614 }, // Laptop Windows 125% zoom
+    { width: 1366, height: 768 },
+    { width: 1920, height: 1080 },
+  ];
+  const boxes = [
+    null,
+    { top: 12, left: 12, width: 260, height: 500 }, // sidebar
+    { top: 12, left: 600, width: 320, height: 60 }, // top-right bar
+    { top: 120, left: 300, width: 900, height: 520 }, // large content panel
+    { top: 400, left: 100, width: 600, height: 300 }, // low box with little bottom space
+  ];
+  for (const vp of viewports) {
+    for (const b of boxes) {
+      for (const placement of ["right", "left", "bottom", "top"]) {
+        const layout = computeTourCardLayout(vp, b, 380, placement);
+        assert.ok(layout.left >= 8, `left clipped on ${vp.width}x${vp.height}`);
+        assert.ok(layout.left + layout.width <= vp.width - 8, `right clipped on ${vp.width}x${vp.height}`);
+        assert.ok(layout.top >= 8, `top clipped on ${vp.width}x${vp.height}`);
+        assert.ok(layout.top + layout.maxHeight <= vp.height - 8, `bottom buttons clipped on ${vp.width}x${vp.height}`);
+        assert.ok(layout.maxHeight >= 200, `card too small on ${vp.width}x${vp.height}`);
+      }
+    }
+  }
+});
+
 test("Testimonials accept PNG/GIF/TIFF/WebP/AVIF and compress main asset + variants to WebP", async () => {
   const { default: sharp } = await import("sharp");
   const mod = loadTs("src/lib/testimonials.ts");
