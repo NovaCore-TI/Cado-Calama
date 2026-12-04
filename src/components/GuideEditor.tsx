@@ -69,7 +69,7 @@ export function GuideEditor({ guide, categories, onClose, onSaved }: {
   }
 
   return (
-    <Modal labelledBy="guide-editor-title" onClose={onClose}>
+    <Modal labelledBy="guide-editor-title" onClose={() => { if (!saving) onClose(); }}>
       <form noValidate onSubmit={submit} aria-busy={saving} className="max-h-[92vh] w-full max-w-2xl space-y-5 overflow-y-auto rounded-3xl bg-white p-6 sm:p-8">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -78,9 +78,10 @@ export function GuideEditor({ guide, categories, onClose, onSaved }: {
               Escribe el contenido; el PDF se genera con el diseño de CADO. La guía no será visible para pacientes hasta que la revises y publiques.
             </p>
           </div>
-          <button type="button" onClick={onClose} className="btn-cado-secondary shrink-0 rounded-xl px-3 py-2 text-sm">Cerrar</button>
+          <button type="button" disabled={saving} onClick={onClose} className="btn-cado-secondary shrink-0 rounded-xl px-3 py-2 text-sm disabled:opacity-60">Cerrar</button>
         </div>
 
+        <fieldset disabled={saving} className="space-y-5">
         {guide?.activo && (
           <p className="rounded-xl bg-amber-50 p-3 text-xs font-semibold text-amber-900">
             Esta guía está publicada. Al guardar cambios se retirará de la biblioteca pública hasta que vuelvas a revisarla y publicarla.
@@ -132,11 +133,12 @@ export function GuideEditor({ guide, categories, onClose, onSaved }: {
             </button>
           )}
         </fieldset>
+        </fieldset>
 
         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
         <div className="flex justify-end gap-3 border-t border-[#E2E7E7] pt-4">
-          <button type="button" onClick={onClose} className="btn-cado-secondary rounded-xl px-4 py-2 text-xs font-semibold">Cancelar</button>
+          <button type="button" disabled={saving} onClick={onClose} className="btn-cado-secondary rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-60">Cancelar</button>
           <button type="submit" disabled={saving} className="btn-cado-primary inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-60">
             {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             {saving ? "Guardando…" : guide ? "Guardar cambios" : "Crear borrador"}

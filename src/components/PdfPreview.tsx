@@ -16,9 +16,15 @@ export function PdfPreview({ url, title }: { url: string; title: string }) {
       pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
       const response = await fetch(url, { cache: "no-store", signal: controller.signal });
       if (!response.ok) throw Error("La guía ya no está disponible o no se pudo cargar.");
-      const task = pdfjs.getDocument({ data: new Uint8Array(await response.arrayBuffer()) });
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (controller.signal.aborted) return;
+      const task = pdfjs.getDocument({ data: bytes });
       destroy = () => task.destroy();
       const pdf = await task.promise;
+      if (controller.signal.aborted) {
+        void task.destroy();
+        return;
+      }
       for (let n = 1; n <= pdf.numPages && !controller.signal.aborted; n++) {
         const page = await pdf.getPage(n);
         const viewport = page.getViewport({ scale: 1.5 });

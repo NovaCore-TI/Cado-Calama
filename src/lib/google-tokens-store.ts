@@ -50,6 +50,30 @@ export interface DoctorGoogleCredentials {
   refreshToken: string;
   connectedAt: string;
 }
+export interface DoctorGoogleStatus {
+  connected: boolean;
+  email: string | null;
+  requiresReconnect: boolean;
+}
+
+export async function getDoctorGoogleStatus(
+  doctorId: string,
+): Promise<DoctorGoogleStatus> {
+  const { data, error } = await getServerDatabase()
+    .from("doctor_google_credentials")
+    .select("email,refresh_token")
+    .eq("doctor_id", doctorId)
+    .maybeSingle();
+  if (error) throw new Error("No se pudo consultar la conexión de Google.");
+  if (!data) return { connected: false, email: null, requiresReconnect: false };
+  try {
+    decryptRefreshToken(data.refresh_token);
+    return { connected: true, email: data.email || null, requiresReconnect: false };
+  } catch {
+    return { connected: false, email: data.email || null, requiresReconnect: true };
+  }
+}
+
 export async function getDoctorGoogleCredentials(
   doctorId: string,
 ): Promise<DoctorGoogleCredentials | null> {
@@ -74,8 +98,20 @@ export async function saveDoctorGoogleCredentials(
   doctorId: string,
   credentials: { email: string; refreshToken?: string; doctorName?: string },
 ) {
-  const previous = await getDoctorGoogleCredentials(doctorId);
-  const refreshToken = credentials.refreshToken || previous?.refreshToken;
+  let refreshToken = credentials.refreshToken;
+  if (!refreshToken) {
+    try {
+      const previous = await getDoctorGoogleCredentials(doctorId);
+      if (
+        previous?.refreshToken &&
+        previous.email.trim().toLowerCase() === credentials.email.trim().toLowerCase()
+      ) {
+        refreshToken = previous.refreshToken;
+      }
+    } catch {
+      // Si la clave de cifrado rotó, ignorar la credencial anterior ilegible y exigir nuevo token.
+    }
+  }
   if (!refreshToken)
     throw new Error(
       "Google no entregó una credencial renovable. Vuelve a vincular la cuenta.",

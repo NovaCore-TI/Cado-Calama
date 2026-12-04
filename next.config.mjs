@@ -33,8 +33,15 @@ const nextConfig = {
       { source: '/urgencias-dentales', destination: '/urgencias', permanent: true },
     ];
   },
+  images: {
+    formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 2678400,
+  },
   serverExternalPackages: ['pdfkit'],
-  outputFileTracingIncludes: { '/api/recursos/**/*': ['./public/fonts/Poppins-*.ttf'] },
+  outputFileTracingIncludes: {
+    '/api/recursos/**/*': ['./public/fonts/Poppins-*.ttf', './public/brand/image2.png'],
+    '/recursos': ['./public/fonts/Poppins-*.ttf', './public/brand/image2.png'],
+  },
 };
 
 export default nextConfig;

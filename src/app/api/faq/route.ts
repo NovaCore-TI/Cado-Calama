@@ -10,12 +10,10 @@ export const dynamic = 'force-dynamic';
 const FAQ_CATEGORIES = new Set(['miedo', 'vespertino', 'dentalink', 'procedimientos']);
 const FAQ_ADMIN_FIELDS = 'id,categoria,pregunta,respuesta,orden,activo,created_at';
 
-function validateFaqPayload(body: Record<string, unknown>) {
+function validateFaqPayload(body: Record<string, unknown>, partial = false) {
   const categoria = typeof body.categoria === 'string' ? body.categoria.trim().toLowerCase() : '';
   const pregunta = typeof body.pregunta === 'string' ? body.pregunta.trim() : '';
   const respuesta = typeof body.respuesta === 'string' ? body.respuesta.trim() : '';
-  const ordenRaw = body.orden === undefined ? 0 : Number(body.orden);
-  const activo = body.activo === undefined ? true : Boolean(body.activo);
 
   if (!FAQ_CATEGORIES.has(categoria)) {
     throw new AccessError(400, 'Categoría de pregunta frecuente no válida.');
@@ -26,10 +24,31 @@ function validateFaqPayload(body: Record<string, unknown>) {
   if (respuesta.length < 10 || respuesta.length > 2000) {
     throw new AccessError(400, 'La respuesta debe tener entre 10 y 2000 caracteres.');
   }
-  if (!Number.isInteger(ordenRaw) || ordenRaw < 0 || ordenRaw > 999) {
-    throw new AccessError(400, 'El orden debe ser un número entero entre 0 y 999.');
+
+  const result: {
+    categoria: string;
+    pregunta: string;
+    respuesta: string;
+    orden?: number;
+    activo?: boolean;
+  } = { categoria, pregunta, respuesta };
+
+  if (!partial || body.orden !== undefined) {
+    const ordenRaw = body.orden === undefined ? 0 : Number(body.orden);
+    if (!Number.isInteger(ordenRaw) || ordenRaw < 0 || ordenRaw > 999) {
+      throw new AccessError(400, 'El orden debe ser un número entero entre 0 y 999.');
+    }
+    result.orden = ordenRaw;
   }
-  return { categoria, pregunta, respuesta, orden: ordenRaw, activo };
+
+  if (!partial || body.activo !== undefined) {
+    if (body.activo !== undefined && typeof body.activo !== 'boolean') {
+      throw new AccessError(400, 'El estado de visibilidad debe ser booleano.');
+    }
+    result.activo = body.activo === undefined ? true : body.activo;
+  }
+
+  return result;
 }
 
 function parseFaqId(value: unknown): number {
@@ -48,7 +67,8 @@ export async function GET(request: NextRequest) {
         .from('preguntas_frecuentes')
         .select(FAQ_ADMIN_FIELDS)
         .order('orden', { ascending: true })
-        .order('id', { ascending: true });
+        .order('id', { ascending: true })
+        .limit(200);
       if (error) throw new AccessError(503, 'No se pudieron cargar las preguntas frecuentes.');
       return privateJson({ ok: true, data: data || [], count: data?.length || 0 });
     }
@@ -93,7 +113,7 @@ export async function PATCH(request: NextRequest) {
       body.pregunta !== undefined ||
       body.respuesta !== undefined
     ) {
-      Object.assign(update, validateFaqPayload(body));
+      Object.assign(update, validateFaqPayload(body, true));
     } else {
       if (typeof body.activo === 'boolean') update.activo = body.activo;
       if (body.orden !== undefined) {

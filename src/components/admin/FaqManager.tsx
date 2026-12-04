@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { HelpCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog, type ConfirmDialogState } from '@/components/ConfirmDialog';
 import { matchesSearchTerms } from '@/lib/text-search';
@@ -43,6 +43,10 @@ export default function FaqManager() {
   const [activo, setActivo] = useState<boolean>(true);
   const [fieldErrors, setFieldErrors] = useState<{ pregunta?: string; respuesta?: string; orden?: string }>({});
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const editingIdRef = useRef<number | null>(null);
+  useEffect(() => {
+    editingIdRef.current = editingId;
+  }, [editingId]);
 
   const loadFaqs = useCallback(async () => {
     setError('');
@@ -54,7 +58,7 @@ export default function FaqManager() {
       }
       const list = (result.data || []) as AdminFaqRow[];
       setItems(list);
-      if (editingId === null) {
+      if (editingIdRef.current === null) {
         const nextOrder = list.reduce((max, row) => Math.max(max, Number(row.orden) || 0), 0) + 1;
         setOrden(nextOrder);
       }
@@ -63,7 +67,7 @@ export default function FaqManager() {
     } finally {
       setLoading(false);
     }
-  }, [editingId]);
+  }, []);
 
   useEffect(() => {
     void loadFaqs();
@@ -196,9 +200,11 @@ export default function FaqManager() {
           if (!response.ok || !result.ok) {
             throw new Error(result.error || 'No se pudo eliminar la pregunta.');
           }
-          const nextList = items.filter((row) => row.id !== item.id);
-          setItems(nextList);
-          if (editingId === item.id) resetForm(nextList);
+          setItems((prev) => {
+            const nextList = prev.filter((row) => row.id !== item.id);
+            if (editingIdRef.current === item.id) resetForm(nextList);
+            return nextList;
+          });
           setMessage('Pregunta frecuente eliminada.');
         } catch (err) {
           setError(err instanceof Error ? err.message : 'No se pudo eliminar la pregunta.');

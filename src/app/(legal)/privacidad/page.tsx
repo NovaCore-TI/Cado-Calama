@@ -18,7 +18,7 @@ export default function PrivacidadPage() {
 
       <section>
         <h2 className="font-title text-2xl font-semibold">Datos y finalidades de la reserva</h2>
-        <p>Al reservar una Sesión de Acercamiento Virtual (SAV), CADO Odontología recibe tu nombre completo, RUT, correo electrónico, teléfono y horario elegido. Si completas la encuesta TES o el relato opcional, también recibe tus respuestas y preferencias de atención. CADO Odontología usa estos datos exclusivamente para gestionar la reserva, confirmar, reprogramar o cancelar el horario, comunicarse contigo y ayudar al profesional asignado a preparar la sesión.</p>
+        <p>Al reservar una Sesión de Acercamiento Virtual (SAV), CADO Odontología recibe tu nombre completo, correo electrónico, teléfono y horario elegido. Si completas la encuesta TES o el relato opcional, también recibe tus respuestas y preferencias de atención. CADO Odontología usa estos datos exclusivamente para gestionar la reserva, confirmar, reprogramar o cancelar el horario, comunicarse contigo y ayudar al profesional asignado a preparar la sesión.</p>
         <p>Solo el equipo clínico autorizado puede consultar los registros que necesita para coordinar la atención. El sitio guarda una referencia temporal en el navegador para recuperar una confirmación ante un corte de red y utiliza cookies técnicas seguras para la sesión profesional y la vinculación con Google.</p>
       </section>
 

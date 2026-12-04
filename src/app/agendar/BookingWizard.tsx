@@ -56,19 +56,18 @@ async function recoverBooking(attempt: string, signal?: AbortSignal): Promise<Bo
   return result.ok ? result.data : null;
 }
 
-function endTime(time: string) {
-  const [hour, minute] = time.split(':').map(Number);
-  const end = hour * 60 + minute + 15;
-  return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
-}
-
 function googleCalendarHref(date: string, time: string) {
-  const day = date.replaceAll('-', '');
-  const stamp = (hour: string) => day + 'T' + hour.replace(':', '') + '00';
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  const end = new Date(Date.UTC(year, month - 1, day, hour, minute + 15));
+  const startDay = date.replaceAll('-', '');
+  const endDay = `${end.getUTCFullYear()}${String(end.getUTCMonth() + 1).padStart(2, '0')}${String(end.getUTCDate()).padStart(2, '0')}`;
+  const startHour = time.replace(':', '') + '00';
+  const endHour = `${String(end.getUTCHours()).padStart(2, '0')}${String(end.getUTCMinutes()).padStart(2, '0')}00`;
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: 'Sesión de Acercamiento Virtual · CADO',
-    dates: stamp(time) + '/' + stamp(endTime(time)),
+    dates: `${startDay}T${startHour}/${endDay}T${endHour}`,
     ctz: 'America/Santiago',
   });
   return 'https://calendar.google.com/calendar/render?' + params;
@@ -474,7 +473,7 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
               <button type="button" disabled={isSubmitting} onClick={() => void retryBooking()} className="btn-cado-primary material-button">
                 {pendingBody.current ? 'Reintentar la misma reserva' : 'Buscar confirmación'}
               </button>
-              {!pendingBody.current && <button type="button" disabled={isSubmitting} onClick={() => { setPendingAttempt(false); setCurrentStep(3); }} className="btn-cado-secondary material-button">
+              {!pendingBody.current && <button type="button" disabled={isSubmitting} onClick={() => { attempt.current = null; rememberBookingAttempt(null); setPendingAttempt(false); setCurrentStep(3); }} className="btn-cado-secondary material-button">
                 Volver al formulario
               </button>}
               <Link href="/contacto" className="btn-cado-secondary material-button">Contactar a CADO</Link>
@@ -680,8 +679,9 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
 
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => handleCompleteQuestionnaire(true)}
-                  className="inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold text-[#766C75] hover:text-[#513D49] hover:underline"
+                  className="inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold text-[#766C75] hover:text-[#513D49] hover:underline disabled:opacity-50"
                 >
                   <ShieldAlert className="h-4 w-4" aria-hidden="true" />
                   <span>Continuar a TES sin compartir mi historia</span>

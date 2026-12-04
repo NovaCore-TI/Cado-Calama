@@ -1,5 +1,7 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+let cachedClient: { cacheKey: string; client: SupabaseClient } | null = null;
 
 // Never export this client from a module imported by browser components.
 export function getServerDatabase() {
@@ -8,11 +10,17 @@ export function getServerDatabase() {
     process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key)
     throw new Error("El servicio de datos no está configurado.");
-  return createClient(url, key, {
+  const cacheKey = `${url}::${key}`;
+  if (cachedClient && cachedClient.cacheKey === cacheKey) {
+    return cachedClient.client;
+  }
+  const client = createClient(url, key, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
   });
+  cachedClient = { cacheKey, client };
+  return client;
 }

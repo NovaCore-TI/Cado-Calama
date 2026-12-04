@@ -113,7 +113,7 @@ export interface CadoContextType {
     id: string,
     status: Appointment["status"],
     notes?: string,
-  ) => void;
+  ) => Promise<boolean>;
   updateDerivationStatus: (
     id: string,
     status: NonNullable<Appointment["derivationStatus"]>,
@@ -450,8 +450,17 @@ export function CadoProvider({
       }
       const [session, orientacionesResult, posts] = await privateTask;
       if (!current()) return;
-      if (!session || !session.ok) {
+      if (session && (session.status === 401 || session.status === 403)) {
         clearPrivate();
+        return;
+      }
+      if (!session || !session.ok) {
+        setAppointmentsError("Sin conexión con el servidor. Tus borradores locales siguen protegidos.");
+        setSupabaseStatus((s) => ({
+          ...s,
+          connected: false,
+          message: "Sin conexión temporal con el servidor. Reintentando…",
+        }));
         return;
       }
       const profile = (await session.json()).doctor as DoctorUser;
@@ -490,15 +499,27 @@ export function CadoProvider({
       await Promise.all([availabilityTask, blogTask]);
     }
   }, [clearPrivate, refreshAvailability]);
-  const publicRealtime = useLiveUpdates({ resources: ['availability', 'blog'], pollMs: 15_000 }, async (resource, reason) => {
-    if (reason === 'change') setLastRealtimeEvent(new Date().toISOString());
-    if (resource === 'availability' || reason === 'poll') await refreshAvailability();
-    else if (resource === 'blog') await refreshBlog();
-    // Al conectarse el canal público solo se recarga lo que ese canal vigila
-    // (agenda y blog). Antes recargaba todo el panel y duplicaba solicitudes al abrirlo.
-    else if (reason === 'connected') await Promise.all([refreshAvailability(), refreshBlog()]);
-    else await refreshSupabaseData({ silent: true });
-  });
+  const currentPath =
+    pathname ?? (typeof window !== "undefined" ? window.location.pathname : "");
+  const needsPublicRealtime =
+    currentPath.startsWith("/admin") ||
+    currentPath.startsWith("/agendar") ||
+    currentPath === "";
+  const publicRealtime = useLiveUpdates(
+    { resources: ['availability', 'blog'], pollMs: 15_000, enabled: needsPublicRealtime },
+    async (resource, reason) => {
+      if (reason === 'change') setLastRealtimeEvent(new Date().toISOString());
+      if (resource === 'availability' || reason === 'poll') await refreshAvailability();
+      else if (resource === 'blog') await refreshBlog();
+      // Al conectarse el canal público (o volver a la pestaña con sesión activa, donde privateRealtime
+      // ya recarga el panel completo) solo se recarga lo que este canal vigila.
+      else if (reason === 'connected' || authorized.current) {
+        await Promise.all([refreshAvailability(), refreshBlog()]);
+      } else {
+        await refreshSupabaseData({ silent: true });
+      }
+    },
+  );
   const privateRealtime = useLiveUpdates({
     scope: 'doctor', doctorId: doctorUser?.id, authUserId: doctorUser?.auth_user_id,
     resources: ['appointments', 'availability', 'blog', 'profile'], enabled: isDoctorLoggedIn,
@@ -553,16 +574,10 @@ export function CadoProvider({
         .finally(() => {
           if (active) void refreshSupabaseData();
         });
+    } else if (path.startsWith("/agendar")) {
+      void refreshAvailability();
     } else {
       void refreshSupabaseData({ silent: true });
-      void api("/api/auth/session")
-        .then((r) => {
-          if (active) {
-            acceptDoctor(r.doctor);
-            void refreshSupabaseData({ silent: true });
-          }
-        })
-        .catch(() => {});
     }
     return () => {
       active = false;

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { google, type calendar_v3 } from "googleapis";
 import { getServerDatabase } from "@/lib/server-db";
 import { CLINIC } from "@/lib/clinic";
+import { resolveSiteUrl } from "@/lib/site";
 import {
   getDoctorGoogleCredentials,
   saveDoctorGoogleCredentials,
@@ -11,7 +12,10 @@ import {
 // Parámetros de conexión Google Cloud / Google Calendar API
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+const RAW_APP_URL =
+  process.env.NEXT_PUBLIC_APP_URL ||
+  (process.env.NODE_ENV === "production" ? resolveSiteUrl() : "http://localhost:3000");
+const APP_URL = RAW_APP_URL.replace(/\/+$/, "");
 const REDIRECT_URI = `${APP_URL}/api/auth/google/callback`;
 const CALENDAR_TIMEOUT_MS = 15_000;
 
@@ -84,15 +88,16 @@ export async function exchangeCodeAndSaveDoctorTokens(
 // Formatear fechas ISO para Google Calendar (Chile Continental America/Santiago)
 function formatChileDateTime(fecha: string, hora: string) {
   const cleanHour = String(hora).slice(0, 5);
+  const [year, month, day] = fecha.split("-").map(Number);
   const [h, m] = cleanHour.split(":").map(Number);
-  const endMinutes = m + 15;
-  const endH = h + Math.floor(endMinutes / 60);
-  const endM = endMinutes % 60;
+  const end = new Date(Date.UTC(year, month - 1, day, h, m + 15));
+  const endDate = `${end.getUTCFullYear()}-${String(end.getUTCMonth() + 1).padStart(2, "0")}-${String(end.getUTCDate()).padStart(2, "0")}`;
+  const endHour = `${String(end.getUTCHours()).padStart(2, "0")}:${String(end.getUTCMinutes()).padStart(2, "0")}`;
 
   const startIso = `${fecha}T${cleanHour}:00`;
-  const endIso = `${fecha}T${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}:00`;
+  const endIso = `${endDate}T${endHour}:00`;
 
-  return { startIso, endIso, cleanHour };
+  return { startIso, endIso, cleanHour, endDate, endHour };
 }
 
 function eventMeetLink(event: calendar_v3.Schema$Event) {
@@ -396,15 +401,10 @@ export function generateDirectGoogleCalendarUrl(params: {
     doctorName = "Profesional CADO",
     comfortNotes = "",
   } = params;
-  const cleanHour = String(hora).slice(0, 5).replace(":", "");
-  const [h, m] = String(hora).slice(0, 5).split(":").map(Number);
-  const endMinutes = m + 15;
-  const endH = h + Math.floor(endMinutes / 60);
-  const endM = endMinutes % 60;
-  const endHour = `${String(endH).padStart(2, "0")}${String(endM).padStart(2, "0")}`;
-
-  const cleanDate = fecha.replace(/-/g, "");
-  const datesParam = `${cleanDate}T${cleanHour}00/${cleanDate}T${endHour}00`;
+  const { cleanHour, endDate, endHour } = formatChileDateTime(fecha, hora);
+  const startCompact = `${fecha.replace(/-/g, "")}T${cleanHour.replace(":", "")}00`;
+  const endCompact = `${endDate.replace(/-/g, "")}T${endHour.replace(":", "")}00`;
+  const datesParam = `${startCompact}/${endCompact}`;
 
   const title = encodeURIComponent(
     `Orientación Odontológica CADO · ${patientName} (${codigo})`,

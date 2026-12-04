@@ -1,6 +1,7 @@
 'use client';
 
-import { CalendarDays, FileText, ShieldCheck, Video } from 'lucide-react';
+import { useState } from 'react';
+import { CalendarDays, FileText, Loader2, ShieldCheck, Video } from 'lucide-react';
 import type { DoctorUser, SupabaseStatus } from '@/context/CadoContext';
 
 export interface GoogleDoctorStatus {
@@ -27,6 +28,8 @@ export function IntegracionesSection({
   onNotify: (notice: { type: 'success' | 'error'; message: string }) => void;
   onDisconnect: (doctorId: string) => void;
 }) {
+  const [syncing, setSyncing] = useState(false);
+
   return (
     <div className="space-y-6">
       <div className="grid gap-6 md:grid-cols-3">
@@ -56,22 +59,31 @@ export function IntegracionesSection({
           </h2>
           <button
             type="button"
-            className="btn-cado-secondary rounded-xl p-3 text-xs"
+            disabled={syncing}
+            className="btn-cado-secondary inline-flex items-center gap-2 rounded-xl p-3 text-xs disabled:opacity-60"
             onClick={async () => {
+              if (syncing) return;
+              setSyncing(true);
               try {
                 const response = await fetch('/api/internal/calendar-sync', { method: 'POST' });
-                const result = await response.json();
+                const result = await response.json().catch(() => ({}));
+                if (typeof result.synced === 'number') {
+                  onNotify({
+                    type: result.failed || !response.ok ? 'error' : 'success',
+                    message: `Sincronizadas: ${result.synced}. Pendientes: ${result.pending ?? 0}. Omitidas: ${result.skipped ?? 0}. Fallidas: ${result.failed ?? 0}.`,
+                  });
+                  return;
+                }
                 if (!response.ok) throw Error(result.error);
-                onNotify({
-                  type: result.failed ? 'error' : 'success',
-                  message: `Sincronizadas: ${result.synced}. Pendientes: ${result.pending}. Omitidas: ${result.skipped}. Fallidas: ${result.failed}.`,
-                });
               } catch {
                 onNotify({ type: 'error', message: 'No se pudieron reintentar las sincronizaciones.' });
+              } finally {
+                setSyncing(false);
               }
             }}
           >
-            Reintentar sincronización pendiente
+            {syncing && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+            {syncing ? 'Sincronizando…' : 'Reintentar sincronización pendiente'}
           </button>
           <p className="text-xs leading-relaxed text-[#665D66]">
             Generación de enlaces seguros para videollamada vespertina de 15 minutos en cada reserva.

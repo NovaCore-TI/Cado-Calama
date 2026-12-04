@@ -12,7 +12,7 @@ const links = [
   { label: 'Inicio', path: '/' },
   { label: 'Urgencias', path: '/urgencias' },
   { label: 'Equipo', path: '/equipo' },
-  { label: 'Recursos', path: '/recursos' },
+  { label: 'Guía para pacientes', path: '/recursos' },
   { label: 'Blog', path: '/blog' },
   { label: 'Preguntas', path: '/faq' },
   { label: 'Contacto', path: '/contacto' },

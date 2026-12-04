@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { Download, FileText, Pencil, Plus, RefreshCw } from "lucide-react";
 import { Modal } from "./Modal";
-import { PdfPreview } from "./PdfPreview";
-import { GuideEditor } from "./GuideEditor";
 import { matchesSearchTerms } from "@/lib/text-search";
 import { usePagedList } from "@/hooks/usePagedList";
 import { ListPagerFooter, ListSearch } from "./admin/ListPager";
+
+const PdfPreview = dynamic(() => import("./PdfPreview").then((m) => m.PdfPreview), { ssr: false });
+const GuideEditor = dynamic(() => import("./GuideEditor").then((m) => m.GuideEditor), { ssr: false });
 
 // 6 guías = dos filas de tres; el resto se muestra con "Mostrar más".
 const GUIDES_PAGE_SIZE = 6;
@@ -46,7 +48,7 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
         if (controller.signal.aborted) return;
         setGuides(result.data);
         setSelected(current => current ? result.data.find((guide: GuideItem) => guide.id === current.id) || null : null);
-      }).catch(err => { if (!controller.signal.aborted) { setGuides([]); setError(err.message); } })
+      }).catch(err => { if (!controller.signal.aborted) { setGuides(prev => prev.length ? prev : []); setError(err.message); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [admin, reload, initialGuides]);
@@ -98,7 +100,7 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
       </div>}
     </div>
     {!loading && !error && guides.length === 0 && <p className="rounded-3xl border border-[#E2E7E7] bg-white p-7 text-sm">Las guías estarán disponibles después de su revisión profesional.</p>}
-    {guides.length > GUIDES_PAGE_SIZE && <div className="mb-5 max-w-md">
+    {(guides.length > GUIDES_PAGE_SIZE || query.length > 0) && <div className="mb-5 max-w-md">
       <ListSearch value={query} onChange={value => { setQuery(value); pager.reset(); }} label="Buscar guías" placeholder="Buscar por título, categoría o tema…" />
     </div>}
     {guides.length > 0 && filteredGuides.length === 0 && <p className="rounded-3xl border border-[#E2E7E7] bg-white p-7 text-sm">No hay guías que coincidan con la búsqueda.</p>}
