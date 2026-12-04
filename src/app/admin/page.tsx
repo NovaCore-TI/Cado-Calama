@@ -30,6 +30,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock3,
+  Archive,
   ExternalLink,
   FileText,
   HelpCircle,
@@ -48,6 +49,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useCado, type Appointment, type BlogPost } from '@/context/CadoContext';
+import { HISTORY_PAGE_SIZE, chileNow, groupByMonth, matchesAppointment, splitInbox } from '@/lib/orientation-inbox';
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 
 type Section = 'resumen' | 'orientaciones' | 'disponibilidad' | 'derivaciones' | 'contenidos' | 'faq' | 'recursos' | 'testimonios' | 'integraciones';
@@ -233,6 +235,12 @@ function DoctorDashboard() {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('todas');
   const [openAppointmentId, setOpenAppointmentId] = useState<string | null>(null);
+  // Bandeja: "Por atender" (Programadas) o "Historial" (Realizadas, No asistió y Canceladas).
+  const [inboxView, setInboxView] = useState<'activas' | 'historial'>('activas');
+  const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE_SIZE);
+  // Citas cerradas en esta visita: siguen a la vista hasta cambiar de pestaña.
+  const [recentlyClosed, setRecentlyClosed] = useState<string[]>([]);
+  const [inboxMessage, setInboxMessage] = useState('');
 
   // Disponibilidad
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
@@ -408,17 +416,37 @@ function DoctorDashboard() {
     a.derivationStatus ? a.derivationStatus === 'Derivada a Dentalink' : a.status === 'Derivada a Dentalink'
   );
 
-  const filteredAppointments = uniqueAppointments.filter((appointment) => {
-    const term = query.toLowerCase().trim();
-    const matchesQuery =
-      !term ||
-      appointment.patientName.toLowerCase().includes(term) ||
-      appointment.id.toLowerCase().includes(term) ||
-      appointment.email.toLowerCase().includes(term) ||
-      appointment.phone.includes(term);
-    const matchesStatus = statusFilter === 'todas' || appointment.status === statusFilter;
-    return matchesQuery && matchesStatus;
-  });
+  // Búsqueda sin tildes ni mayúsculas; luego se reparte entre "Por atender" e "Historial".
+  const searchedAppointments = uniqueAppointments.filter((appointment) => matchesAppointment(appointment, query));
+  const inbox = splitInbox(searchedAppointments, chileNow(), recentlyClosed);
+  const activeCount = inbox.pendingClose.length + inbox.upcoming.length;
+  const filteredHistory = inbox.history.filter(
+    (appointment) => statusFilter === 'todas' || appointment.status === statusFilter
+  );
+  const visibleHistory = filteredHistory.slice(0, historyLimit);
+
+  function showInboxView(next: 'activas' | 'historial') {
+    if (next === inboxView) return;
+    setInboxView(next);
+    setRecentlyClosed([]);
+    setHistoryLimit(HISTORY_PAGE_SIZE);
+    setInboxMessage('');
+  }
+
+  // Cerrar una cita (Realizada, No asistió o Cancelada) no se puede deshacer en la base,
+  // por eso se pide confirmación. La cita pasa sola al historial.
+  function changeAppointmentStatus(app: Appointment, next: Appointment['status']) {
+    if (next === app.status) return;
+    if (app.status === 'Programada') {
+      const ok = window.confirm(
+        `¿Marcar la orientación de ${app.patientName} como "${next}"?\n\nNo podrá volver a "Programada" y pasará al Historial.`
+      );
+      if (!ok) return;
+      setRecentlyClosed((prev) => (prev.includes(app.id) ? prev : [...prev, app.id]));
+      setInboxMessage(`${app.patientName}: marcada como "${next}". Se moverá al Historial al cambiar de pestaña.`);
+    }
+    updateAppointmentStatus(app.id, next);
+  }
 
   // Integración Google Calendar & Meet (RF-13)
   const [googleDoctor, setGoogleDoctor] = useState<{
@@ -861,6 +889,133 @@ function DoctorDashboard() {
       : rawTitle.title,
   };
 
+  // Tarjeta de una orientación (se usa en "Por atender" y en el "Historial").
+  function renderAppointmentCard(app: Appointment, variant: 'pendiente' | 'proxima' | 'historial') {
+    return (
+      <article
+        key={app.id}
+        className={`material-card-tonal rounded-3xl p-6 transition hover:shadow-md ${variant === 'pendiente' ? 'border-l-4 border-amber-500' : ''} ${recentlyClosed.includes(app.id) ? 'opacity-75' : ''}`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <span className="font-mono text-xs font-bold text-[#A14B92]">
+              {app.id}
+            </span>
+            <h2 className="font-title text-2xl font-semibold text-[#513D49]">
+              {app.patientName}
+            </h2>
+            <p className="text-xs text-[#766C75]">
+              {app.date} a las {app.time} hrs · {app.email} · {app.phone}
+            </p>
+            <p className="text-xs text-[#766C75]">Google: {app.syncStatus === 'Sincronizado' ? 'Sincronizado' : 'Pendiente de sincronización'}</p>
+            {variant === 'pendiente' && !recentlyClosed.includes(app.id) && (
+              <p className="text-xs font-semibold text-amber-800">La hora ya pasó: indica si se realizó o si el paciente no asistió.</p>
+            )}
+            {recentlyClosed.includes(app.id) && (
+              <p className="text-xs font-semibold text-[#8A3D7D]">Cerrada recién · se moverá al Historial al cambiar de pestaña.</p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-bold ${
+                app.status === 'Programada'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : app.status === 'Realizada'
+                  ? 'bg-purple-100 text-[#A14B92]'
+                  : 'bg-gray-100 text-gray-700'
+              }`}
+            >
+              {app.status}
+            </span>
+
+            <span
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                app.questionnaire
+                  ? 'bg-purple-100 text-[#8A3D7D]'
+                  : 'bg-gray-100 text-[#766C75]'
+              }`}
+            >
+              {app.questionnaire ? 'Cuestionario completado' : 'Sin cuestionario'}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setOpenAppointmentId(app.id)}
+              className="btn-cado-primary rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
+            >
+              Ver Ficha Clínica y Confort
+            </button>
+          </div>
+        </div>
+
+        {/* ACCIONES RÁPIDAS DE LA CITA */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E7E7] pt-4">
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`tel:${app.phone}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-semibold hover:bg-[#F6F8F8]"
+            >
+              <Phone className="h-3.5 w-3.5 text-[#A14B92]" />
+              <span>Llamar</span>
+            </a>
+
+            {app.meetLink && variant !== 'historial' && (
+              <a
+                href={app.meetLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-semibold text-[#A14B92] hover:bg-[#F8EFF6]"
+              >
+                <Video className="h-3.5 w-3.5" />
+                <span>Google Meet</span>
+              </a>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-xs font-semibold text-[#766C75]">
+              Estado:
+              <select
+                value={app.status}
+                disabled={app.status === 'Cancelada'}
+                  onChange={(e) => changeAppointmentStatus(app, e.target.value as Appointment['status'])}
+                className="ml-2 rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49] disabled:opacity-60"
+              >
+                <option value="Programada" disabled={app.status !== 'Programada'}>Programada</option>
+                <option value="Realizada">Realizada</option>
+                <option value="No asistió">No asistió</option>
+                <option value="Cancelada">Cancelada</option>
+              </select>
+            </label>
+
+            <label className="text-xs font-semibold text-[#766C75]">
+              Derivación:
+              <select
+                value={offlineChanges.derivations?.[app.id]?.next ?? app.derivationStatus ?? 'Sin derivación'}
+                disabled={Boolean(syncingDerivation)}
+                onChange={(e) => changeDerivation(app, e.target.value as DerivationStatus)}
+                className="ml-2 rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49]"
+              >
+                <option value="Sin derivación">Sin derivación</option>
+                <option value="Pendiente presencial">Pendiente presencial</option>
+                <option value="Derivada a Dentalink">Derivada a Dentalink</option>
+              </select>
+            </label>
+            {offlineChanges.derivations?.[app.id] && <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span>Pendiente · Estado del servidor: {app.derivationStatus ?? 'Sin derivación'}</span>
+              {syncingDerivation === app.id && <span role="status">Sincronizando…</span>}
+              <button type="button" className="btn-cado-secondary px-3 text-xs" disabled={Boolean(syncingDerivation)}
+                onClick={() => {
+                  if (removePendingDerivation(app.id)) setOfflineMessage('Derivación local descartada.');
+                }}>Descartar cambio local</button>
+            </div>}
+          </div>
+        </div>
+      </article>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F6F8F8] text-[#513D49] lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
       {/* SIDEBAR DE NAVEGACIÓN */}
@@ -1223,6 +1378,26 @@ function DoctorDashboard() {
           {/* =============================================================== */}
           {section === 'orientaciones' && (
             <div className="space-y-6">
+              {/* PESTAÑAS: POR ATENDER / HISTORIAL */}
+              <div role="group" aria-label="Vista de la bandeja" className="inline-flex flex-wrap gap-1 rounded-2xl border border-[#E2E7E7] bg-white p-1">
+                {([
+                  ['activas', 'Por atender', activeCount],
+                  ['historial', 'Historial', inbox.history.length],
+                ] as const).map(([id, text, count]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={inboxView === id}
+                    onClick={() => showInboxView(id)}
+                    className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                      inboxView === id ? 'bg-[#A14B92] text-white shadow-sm' : 'text-[#513D49] hover:bg-[#F8EFF6]'
+                    }`}
+                  >
+                    {text} ({count})
+                  </button>
+                ))}
+              </div>
+
               {/* FILTROS Y BÚSQUEDA */}
               <div className="flex flex-wrap gap-3">
                 <div className="relative min-w-0 flex-1 basis-56">
@@ -1230,158 +1405,115 @@ function DoctorDashboard() {
                   <input
                     type="text"
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setHistoryLimit(HISTORY_PAGE_SIZE);
+                    }}
                     aria-label="Buscar orientaciones por nombre, código o correo"
                     placeholder="Buscar por nombre, código de cita o correo..."
                     className="w-full rounded-2xl border border-[#B3BFBF] bg-white py-3 pl-11 pr-4 text-xs sm:text-sm outline-none focus:border-[#A14B92]"
                   />
                 </div>
 
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  aria-label="Filtrar por estado clínico"
-                  className="rounded-2xl border border-[#B3BFBF] bg-white px-4 py-3 text-xs font-semibold text-[#513D49] outline-none"
-                >
-                  <option value="todas">Todos los estados</option>
-                  <option value="Programada">Programadas</option>
-                  <option value="Realizada">Realizadas</option>
-                  <option value="Cancelada">Canceladas</option>
-                  <option value="No asistió">No asistió</option>
-                </select>
+                {inboxView === 'historial' && (
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value);
+                      setHistoryLimit(HISTORY_PAGE_SIZE);
+                    }}
+                    aria-label="Filtrar el historial por estado"
+                    className="rounded-2xl border border-[#B3BFBF] bg-white px-4 py-3 text-xs font-semibold text-[#513D49] outline-none"
+                  >
+                    <option value="todas">Todos los estados</option>
+                    <option value="Realizada">Realizadas</option>
+                    <option value="No asistió">No asistió</option>
+                    <option value="Cancelada">Canceladas</option>
+                  </select>
+                )}
               </div>
 
-              {/* LISTA DE CITAS */}
-              {filteredAppointments.length === 0 && clinicalUnavailable ? null : filteredAppointments.length === 0 ? (
+              <p role="status" aria-live="polite" className="text-xs font-semibold text-[#8A3D7D] empty:hidden">{inboxMessage}</p>
+
+              {clinicalUnavailable ? null : inboxView === 'activas' ? (
+                <div className="space-y-8">
+                  {query.trim() && inbox.history.length > 0 && (
+                    <p className="text-xs text-[#766C75]">
+                      También hay {inbox.history.length} coincidencia{inbox.history.length === 1 ? '' : 's'} en el{' '}
+                      <button type="button" onClick={() => showInboxView('historial')} className="font-semibold text-[#A14B92] underline">
+                        Historial
+                      </button>
+                      .
+                    </p>
+                  )}
+
+                  {activeCount === 0 ? (
+                    <div className="rounded-3xl border border-[#E2E7E7] bg-white p-12 text-center space-y-3">
+                      <Users className="mx-auto h-10 w-10 text-[#B3BFBF]" />
+                      <h3 className="font-title text-2xl font-semibold text-[#513D49]">
+                        No se encontraron orientaciones por atender
+                      </h3>
+                      <p className="text-xs text-[#766C75]">
+                        Las nuevas reservas aparecerán aquí. Las ya cerradas están en el Historial.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {inbox.pendingClose.length > 0 && (
+                        <section aria-labelledby="bandeja-pendientes" className="space-y-4">
+                          <h3 id="bandeja-pendientes" className="flex items-center gap-2 text-sm font-bold text-amber-800">
+                            <Clock3 className="h-4 w-4" />
+                            Pendientes de cerrar ({inbox.pendingClose.length})
+                          </h3>
+                          {inbox.pendingClose.map((app) => renderAppointmentCard(app, 'pendiente'))}
+                        </section>
+                      )}
+                      <section aria-labelledby="bandeja-proximas" className="space-y-4">
+                        <h3 id="bandeja-proximas" className="flex items-center gap-2 text-sm font-bold text-[#513D49]">
+                          <CalendarDays className="h-4 w-4 text-[#A14B92]" />
+                          Próximas ({inbox.upcoming.length})
+                        </h3>
+                        {inbox.upcoming.length === 0 ? (
+                          <p className="text-xs text-[#766C75]">No hay orientaciones agendadas a futuro.</p>
+                        ) : (
+                          inbox.upcoming.map((app) => renderAppointmentCard(app, 'proxima'))
+                        )}
+                      </section>
+                    </>
+                  )}
+                </div>
+              ) : filteredHistory.length === 0 ? (
                 <div className="rounded-3xl border border-[#E2E7E7] bg-white p-12 text-center space-y-3">
-                  <Users className="mx-auto h-10 w-10 text-[#B3BFBF]" />
+                  <Archive className="mx-auto h-10 w-10 text-[#B3BFBF]" />
                   <h3 className="font-title text-2xl font-semibold text-[#513D49]">
-                    No se encontraron orientaciones
+                    No hay orientaciones en el historial
                   </h3>
                   <p className="text-xs text-[#766C75]">
-                    Prueba cambiando el filtro de búsqueda o el estado.
+                    Prueba cambiando la búsqueda o el estado.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-4">
-                  {filteredAppointments.map((app) => (
-                    <article
-                      key={app.id}
-                      className="material-card-tonal rounded-3xl p-6 transition hover:shadow-md"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div className="space-y-1">
-                          <span className="font-mono text-xs font-bold text-[#A14B92]">
-                            {app.id}
-                          </span>
-                          <h2 className="font-title text-2xl font-semibold text-[#513D49]">
-                            {app.patientName}
-                          </h2>
-                          <p className="text-xs text-[#766C75]">
-                            {app.date} a las {app.time} hrs · {app.email} · {app.phone}
-                          </p>
-                          <p className="text-xs text-[#766C75]">Google: {app.syncStatus === 'Sincronizado' ? 'Sincronizado' : 'Pendiente de sincronización'}</p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`rounded-full px-3 py-1 text-xs font-bold ${
-                              app.status === 'Programada'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : app.status === 'Realizada'
-                                ? 'bg-purple-100 text-[#A14B92]'
-                                : 'bg-gray-100 text-gray-700'
-                            }`}
-                          >
-                            {app.status}
-                          </span>
-
-                          <span
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                              app.questionnaire
-                                ? 'bg-purple-100 text-[#8A3D7D]'
-                                : 'bg-gray-100 text-[#766C75]'
-                            }`}
-                          >
-                            {app.questionnaire ? 'Cuestionario completado' : 'Sin cuestionario'}
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => setOpenAppointmentId(app.id)}
-                            className="btn-cado-primary rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
-                          >
-                            Ver Ficha Clínica y Confort
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* ACCIONES RÁPIDAS DE LA CITA */}
-                      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E7E7] pt-4">
-                        <div className="flex flex-wrap gap-2">
-                          <a
-                            href={`tel:${app.phone}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-semibold hover:bg-[#F6F8F8]"
-                          >
-                            <Phone className="h-3.5 w-3.5 text-[#A14B92]" />
-                            <span>Llamar</span>
-                          </a>
-
-                          {app.meetLink && (
-                            <a
-                              href={app.meetLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-semibold text-[#A14B92] hover:bg-[#F8EFF6]"
-                            >
-                              <Video className="h-3.5 w-3.5" />
-                              <span>Google Meet</span>
-                            </a>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-3">
-                          <label className="text-xs font-semibold text-[#766C75]">
-                            Estado:
-                            <select
-                              value={app.status}
-                              onChange={(e) =>
-                                updateAppointmentStatus(app.id, e.target.value as Appointment['status'])
-                              }
-                              className="ml-2 rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49]"
-                            >
-                              <option value="Programada">Programada</option>
-                              <option value="Realizada">Realizada</option>
-                              <option value="No asistió">No asistió</option>
-                              <option value="Cancelada">Cancelada</option>
-                            </select>
-                          </label>
-
-                          <label className="text-xs font-semibold text-[#766C75]">
-                            Derivación:
-                            <select
-                              value={offlineChanges.derivations?.[app.id]?.next ?? app.derivationStatus ?? 'Sin derivación'}
-                              disabled={Boolean(syncingDerivation)}
-                              onChange={(e) => changeDerivation(app, e.target.value as DerivationStatus)}
-                              className="ml-2 rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49]"
-                            >
-                              <option value="Sin derivación">Sin derivación</option>
-                              <option value="Pendiente presencial">Pendiente presencial</option>
-                              <option value="Derivada a Dentalink">Derivada a Dentalink</option>
-                            </select>
-                          </label>
-                          {offlineChanges.derivations?.[app.id] && <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span>Pendiente · Estado del servidor: {app.derivationStatus ?? 'Sin derivación'}</span>
-                            {syncingDerivation === app.id && <span role="status">Sincronizando…</span>}
-                            <button type="button" className="btn-cado-secondary px-3 text-xs" disabled={Boolean(syncingDerivation)}
-                              onClick={() => {
-                                if (removePendingDerivation(app.id)) setOfflineMessage('Derivación local descartada.');
-                              }}>Descartar cambio local</button>
-                          </div>}
-                        </div>
-                      </div>
-                    </article>
+                <div className="space-y-6">
+                  <p className="text-xs text-[#766C75]">
+                    Mostrando {visibleHistory.length} de {filteredHistory.length}, de la más reciente a la más antigua.
+                  </p>
+                  {groupByMonth(visibleHistory).map((group) => (
+                    <section key={group.key} aria-labelledby={`historial-${group.key}`} className="space-y-4">
+                      <h3 id={`historial-${group.key}`} className="text-sm font-bold text-[#513D49]">
+                        {group.label} ({group.items.length})
+                      </h3>
+                      {group.items.map((app) => renderAppointmentCard(app, 'historial'))}
+                    </section>
                   ))}
+                  {visibleHistory.length < filteredHistory.length && (
+                    <button
+                      type="button"
+                      onClick={() => setHistoryLimit((limit) => limit + HISTORY_PAGE_SIZE)}
+                      className="btn-cado-secondary w-full rounded-xl px-4 py-2 text-xs font-semibold"
+                    >
+                      Mostrar {Math.min(HISTORY_PAGE_SIZE, filteredHistory.length - visibleHistory.length)} más
+                    </button>
+                  )}
                 </div>
               )}
             </div>
