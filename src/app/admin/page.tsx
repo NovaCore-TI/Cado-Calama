@@ -2524,18 +2524,25 @@ function DoctorDashboard() {
                     )}
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <input
-                      type="file"
-                      accept={ACCEPTED_IMAGE_MIME}
-                      disabled={postBusy || coverBusy}
-                      aria-label="Subir imagen de portada del artículo"
-                      onChange={(e) => {
-                        const selectedFile = e.target.files?.[0];
-                        e.target.value = '';
-                        void handleUploadCoverImage(selectedFile);
-                      }}
-                      className="text-xs text-[#513D49] file:mr-2 file:rounded-lg file:border-0 file:bg-[#A14B92] file:px-3 file:py-1.5 file:text-xs font-semibold file:text-white hover:file:bg-[#8A3D7D]"
-                    />
+                    <label
+                      className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E5D3E2] bg-[#F8EFF6] px-3.5 py-2 text-xs font-semibold text-[#8A3D7D] transition hover:border-[#A14B92]/50 hover:bg-[#F1DFEE] ${
+                        postBusy || coverBusy ? 'pointer-events-none opacity-60' : ''
+                      }`}
+                    >
+                      <input
+                        type="file"
+                        accept={ACCEPTED_IMAGE_MIME}
+                        disabled={postBusy || coverBusy}
+                        aria-label="Subir imagen de portada del artículo"
+                        onChange={(e) => {
+                          const selectedFile = e.target.files?.[0];
+                          e.target.value = '';
+                          void handleUploadCoverImage(selectedFile);
+                        }}
+                        className="sr-only"
+                      />
+                      <span>{coverBusy ? 'Comprimiendo portada…' : postCoverImage ? 'Cambiar imagen de portada' : 'Seleccionar imagen de portada'}</span>
+                    </label>
                     <input
                       type="text"
                       value={postCoverAlt}
