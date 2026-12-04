@@ -47,8 +47,7 @@ export const Footer = () => <footer className="mt-auto border-t border-[#3D2C37]
     <nav aria-label="Privacidad y condiciones" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
       <Link href="/privacidad" className="underline underline-offset-4">Política de privacidad</Link>
       <Link href="/condiciones" className="underline underline-offset-4">Condiciones de servicio</Link>
-      <Link href="/admin/login" className="text-xs text-gray-200 underline underline-offset-4 hover:text-white sm:ml-auto">Acceso profesional</Link>
     </nav>
-    <div className="flex flex-col justify-between gap-3 border-t border-white/15 pt-6 text-[11px] text-gray-200 sm:flex-row"><p>© 2026 CADO · Centro Avanzado de Dolor Orofacial · Calama.</p><p>Desarrollado por NovaCore · Proyecto de Integración INACAP Calama</p></div>
+    <div className="flex flex-col justify-between gap-3 border-t border-white/15 pt-6 text-[11px] text-gray-200 sm:flex-row"><p>© 2026 CADO · Centro Avanzado de Dolor Orofacial · Calama.</p><p>Desarrollado por <a href="https://github.com/NovaCore-TI" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-white">NovaCore<span className="sr-only"> (GitHub del equipo, abre otra pestaña)</span></a></p></div>
   </div>
 </footer>;
