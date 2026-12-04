@@ -8,7 +8,7 @@ import {
 } from "@/lib/doctor-auth";
 import { readJsonBody } from "@/lib/request-body";
 import {
-  futureChileSlot,
+  futureChileBookableSlot,
   validDate,
   VIRTUAL_TIMES,
 } from "@/lib/booking-validation";
@@ -90,7 +90,7 @@ export async function GET(request: NextRequest) {
         (b) =>
           (!doctorId || b.doctor_id === doctorId) &&
           activeDoctors.has(b.doctor_id) &&
-          futureChileSlot(b.fecha, String(b.hora_inicio).slice(0, 5)) &&
+          futureChileBookableSlot(b.fecha, String(b.hora_inicio).slice(0, 5)) &&
           !blockedByDoctor.has(b.doctor_id + "|" + b.fecha) &&
           !occupied.has(b.fecha + "|" + String(b.hora_inicio).slice(0, 5)),
       )
@@ -123,13 +123,13 @@ export async function POST(request: NextRequest) {
       fecha?: unknown; horaInicio?: unknown; estado?: unknown;
     }>(request);
     if (
-      !futureChileSlot(fecha, horaInicio) ||
+      !futureChileBookableSlot(fecha, horaInicio) ||
       typeof estado !== "string" ||
       !["Disponible", "Bloqueado"].includes(estado)
     )
       throw new AccessError(
         400,
-        "Selecciona un bloque virtual futuro entre 19:00 y 20:00.",
+        "Selecciona una fecha y hora futuras, en pasos de 5 minutos (hasta las 23:45).",
       );
     const { data, error } = await db.rpc("upsert_doctor_block", {
       p_doctor: doctor.id,
@@ -139,6 +139,11 @@ export async function POST(request: NextRequest) {
     });
     if (error?.code === "23505")
       throw new AccessError(409, "Ese bloque pertenece a otro profesional.");
+    if (error?.code === "P0001")
+      throw new AccessError(
+        409,
+        "Ese horario se cruza con otro bloque o cita del día. Deja al menos 15 minutos entre bloques.",
+      );
     if (error) throw error;
     return privateJson({ ok: true, syncedToSupabase: true, data });
   } catch (error) {

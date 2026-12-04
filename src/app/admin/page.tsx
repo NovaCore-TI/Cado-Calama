@@ -2,8 +2,12 @@
 import { GuideLibrary } from "@/components/GuideLibrary";
 import dynamic from "next/dynamic";
 import { articlePlainText } from "@/lib/article-content";
-import { standardWeekSlots, saveSlotBatch } from "@/lib/agenda-batch";
-import { futureChileSlot, VIRTUAL_TIMES } from "@/lib/booking-validation";
+import { standardSlotsForDate, standardWeekSlots, saveSlotBatch } from "@/lib/agenda-batch";
+import {
+  futureChileBookableSlot,
+  slotsOverlap,
+  validSlotTime,
+} from "@/lib/booking-validation";
 import { articleVersion, clearSyncedArticle, clearSyncedDerivation, readDoctorOffline, saveDoctorOffline, type DerivationStatus, type OfflineArticle, type OfflineChanges } from "@/lib/doctor-offline";
 import { syncOfflineArticle, syncOfflineDerivation } from "@/lib/doctor-offline-sync";
 import { DoctorLoginForm } from "@/components/admin/DoctorLoginForm";
@@ -26,10 +30,12 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock3,
+  Archive,
   ExternalLink,
   FileText,
   HelpCircle,
   LayoutDashboard,
+  Loader2,
   LogOut,
   MessageCircle,
   Phone,
@@ -43,6 +49,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useCado, type Appointment, type BlogPost } from '@/context/CadoContext';
+import { HISTORY_PAGE_SIZE, chileNow, groupByMonth, matchesAppointment, splitInbox } from '@/lib/orientation-inbox';
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 
 type Section = 'resumen' | 'orientaciones' | 'disponibilidad' | 'derivaciones' | 'contenidos' | 'faq' | 'recursos' | 'testimonios' | 'integraciones';
@@ -228,6 +235,12 @@ function DoctorDashboard() {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('todas');
   const [openAppointmentId, setOpenAppointmentId] = useState<string | null>(null);
+  // Bandeja: "Por atender" (Programadas) o "Historial" (Realizadas, No asistió y Canceladas).
+  const [inboxView, setInboxView] = useState<'activas' | 'historial'>('activas');
+  const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE_SIZE);
+  // Citas cerradas en esta visita: siguen a la vista hasta cambiar de pestaña.
+  const [recentlyClosed, setRecentlyClosed] = useState<string[]>([]);
+  const [inboxMessage, setInboxMessage] = useState('');
 
   // Disponibilidad
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
@@ -235,7 +248,10 @@ function DoctorDashboard() {
   const [newSlot, setNewSlot] = useState('19:00');
   const [newBlockedDate, setNewBlockedDate] = useState('');
   const [scheduleViewFilter, setScheduleViewFilter] = useState<'proximos' | 'con_citas' | 'todos'>('proximos');
+  // Orden de los bloques dentro de cada día: por hora (predeterminado) o con las citas primero.
+  const [blockOrder, setBlockOrder] = useState<'hora' | 'reservadas'>('hora');
   const [slotTimeInputByDate, setSlotTimeInputByDate] = useState<Record<string, string>>({});
+  const [slotErrorByDate, setSlotErrorByDate] = useState<Record<string, string>>({});
 
   // Blog CMS
   const [postTitle, setPostTitle] = useState('');
@@ -400,17 +416,37 @@ function DoctorDashboard() {
     a.derivationStatus ? a.derivationStatus === 'Derivada a Dentalink' : a.status === 'Derivada a Dentalink'
   );
 
-  const filteredAppointments = uniqueAppointments.filter((appointment) => {
-    const term = query.toLowerCase().trim();
-    const matchesQuery =
-      !term ||
-      appointment.patientName.toLowerCase().includes(term) ||
-      appointment.id.toLowerCase().includes(term) ||
-      appointment.email.toLowerCase().includes(term) ||
-      appointment.phone.includes(term);
-    const matchesStatus = statusFilter === 'todas' || appointment.status === statusFilter;
-    return matchesQuery && matchesStatus;
-  });
+  // Búsqueda sin tildes ni mayúsculas; luego se reparte entre "Por atender" e "Historial".
+  const searchedAppointments = uniqueAppointments.filter((appointment) => matchesAppointment(appointment, query));
+  const inbox = splitInbox(searchedAppointments, chileNow(), recentlyClosed);
+  const activeCount = inbox.pendingClose.length + inbox.upcoming.length;
+  const filteredHistory = inbox.history.filter(
+    (appointment) => statusFilter === 'todas' || appointment.status === statusFilter
+  );
+  const visibleHistory = filteredHistory.slice(0, historyLimit);
+
+  function showInboxView(next: 'activas' | 'historial') {
+    if (next === inboxView) return;
+    setInboxView(next);
+    setRecentlyClosed([]);
+    setHistoryLimit(HISTORY_PAGE_SIZE);
+    setInboxMessage('');
+  }
+
+  // Cerrar una cita (Realizada, No asistió o Cancelada) no se puede deshacer en la base,
+  // por eso se pide confirmación. La cita pasa sola al historial.
+  function changeAppointmentStatus(app: Appointment, next: Appointment['status']) {
+    if (next === app.status) return;
+    if (app.status === 'Programada') {
+      const ok = window.confirm(
+        `¿Marcar la orientación de ${app.patientName} como "${next}"?\n\nNo podrá volver a "Programada" y pasará al Historial.`
+      );
+      if (!ok) return;
+      setRecentlyClosed((prev) => (prev.includes(app.id) ? prev : [...prev, app.id]));
+      setInboxMessage(`${app.patientName}: marcada como "${next}". Se moverá al Historial al cambiar de pestaña.`);
+    }
+    updateAppointmentStatus(app.id, next);
+  }
 
   // Integración Google Calendar & Meet (RF-13)
   const [googleDoctor, setGoogleDoctor] = useState<{
@@ -635,11 +671,15 @@ function DoctorDashboard() {
   const agendaRunning = useRef(false);
   const [agendaBusy, setAgendaBusy] = useState(false);
   const [agendaMessage, setAgendaMessage] = useState('');
+  // Bloques (fecha|hora) que se están guardando ahora: el tablero los muestra difuminados
+  // y con "Quitando…" hasta que el servidor confirma y la agenda se recarga.
+  const [pendingAgendaSlots, setPendingAgendaSlots] = useState<string[]>([]);
   async function saveAgenda(slots: string[], save = toggleSlotAvailability) {
     if (agendaRunning.current) return false;
     agendaRunning.current = true;
     const owner = currentDoctorId.current;
     setAgendaBusy(true);
+    setPendingAgendaSlots(slots);
     setAgendaMessage('Guardando cambios de agenda…');
     try {
       const result = await saveSlotBatch(slots, async (slot) => {
@@ -652,34 +692,49 @@ function DoctorDashboard() {
     } finally {
       agendaRunning.current = false;
       setAgendaBusy(false);
+      setPendingAgendaSlots([]);
     }
   }
   async function handleGenerateCalamaEveningSlots() {
     if (!newSlotDate) return;
-    const occupied = new Set(appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`));
-    const slots = VIRTUAL_TIMES.map(t => `${newSlotDate}|${t}`).filter(key =>
-      futureChileSlot(newSlotDate, key.split('|')[1]) && !blockedDates.includes(newSlotDate) && !availableSlots.includes(key) && !occupied.has(key));
-    await saveAgenda(slots);
+    if (blockedDates.includes(newSlotDate)) return;
+    const occupied = appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`);
+    await saveAgenda(standardSlotsForDate(newSlotDate, availableSlots, occupied));
   }
+  // Bloques manuales: a diferencia de la semana estándar (19:00–19:45), aceptan cualquier
+  // hora en pasos de 5 minutos hasta las 23:45, siempre que no se crucen con otro bloque o
+  // cita del día (cada sesión dura 15 minutos). PostgreSQL aplica las mismas reglas.
+  function manualSlotProblem(dateStr: string, time: string): string | null {
+    if (!dateStr || !time) return 'Elige una fecha y una hora.';
+    if (!validSlotTime(time)) {
+      return 'Usa una hora en pasos de 5 minutos (por ejemplo 10:05 o 10:10), hasta las 23:45.';
+    }
+    if (!futureChileBookableSlot(dateStr, time)) return 'Esa fecha y hora ya pasaron.';
+    if (blockedDates.includes(dateStr)) {
+      return 'Esta fecha está bloqueada. Desbloquéala antes de habilitar horarios.';
+    }
+    const bookedTimes = appointments
+      .filter((app) => app.date === dateStr && app.status === 'Programada')
+      .map((app) => app.time);
+    if (bookedTimes.includes(time)) return 'Ese horario ya tiene una reserva. La cita se conserva.';
+    const freeTimes = availableSlots
+      .filter((slot) => slot.startsWith(`${dateStr}|`))
+      .map((slot) => slot.split('|')[1]);
+    if (freeTimes.includes(time)) return 'Ese bloque ya está habilitado.';
+    const clash = [...freeTimes, ...bookedTimes].sort().find((other) => slotsOverlap(other, time));
+    if (clash) {
+      return `Se cruza con el bloque de las ${clash}. Deja al menos 15 minutos entre bloques.`;
+    }
+    return null;
+  }
+
   async function handleEnableSlot() {
-    if (!futureChileSlot(newSlotDate, newSlot)) {
-      setAgendaMessage('Selecciona un bloque virtual futuro entre 19:00 y 20:00.');
+    const problem = manualSlotProblem(newSlotDate, newSlot);
+    if (problem) {
+      setAgendaMessage(problem);
       return;
     }
-    if (blockedDates.includes(newSlotDate)) {
-      setAgendaMessage('Esta fecha está bloqueada. Desbloquéala antes de habilitar horarios.');
-      return;
-    }
-    if (appointments.some(app => app.date === newSlotDate && app.time === newSlot && app.status === 'Programada')) {
-      setAgendaMessage('Ese horario ya tiene una reserva. La cita se conserva.');
-      return;
-    }
-    const key = `${newSlotDate}|${newSlot}`;
-    if (availableSlots.includes(key)) {
-      setAgendaMessage('Ese bloque ya está habilitado.');
-      return;
-    }
-    await saveAgenda([key]);
+    await saveAgenda([`${newSlotDate}|${newSlot}`]);
   }
 
   // Agrupación y gestión avanzada de agenda por fecha
@@ -798,18 +853,22 @@ function DoctorDashboard() {
   }
 
   async function handleAddStandardSlotsForDate(dateStr: string) {
-    const occupied = new Set(appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`));
-    await saveAgenda(VIRTUAL_TIMES.map(t => `${dateStr}|${t}`).filter(key =>
-      futureChileSlot(dateStr, key.split('|')[1]) && !blockedDates.includes(dateStr) && !availableSlots.includes(key) && !occupied.has(key)));
+    if (blockedDates.includes(dateStr)) return;
+    const occupied = appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`);
+    await saveAgenda(standardSlotsForDate(dateStr, availableSlots, occupied));
   }
 
   async function handleAddCustomSlotToDate(dateStr: string) {
-    const time = slotTimeInputByDate[dateStr] || '19:45';
-    if (!time) return;
-    const key = `${dateStr}|${time}`;
-    if (!availableSlots.includes(key)) {
-      if (!futureChileSlot(dateStr, time)) { setAgendaMessage('Selecciona un bloque virtual futuro entre 19:00 y 20:00.'); return; }
-      if (!await saveAgenda([key])) return;
+    const time = slotTimeInputByDate[dateStr] || '';
+    const problem = manualSlotProblem(dateStr, time);
+    setSlotErrorByDate((prev) => ({ ...prev, [dateStr]: problem || '' }));
+    if (problem) return;
+    if (!await saveAgenda([`${dateStr}|${time}`])) {
+      setSlotErrorByDate((prev) => ({
+        ...prev,
+        [dateStr]: 'No se pudo guardar el bloque. Revisa la conexión o que no se cruce con otro bloque.',
+      }));
+      return;
     }
     setSlotTimeInputByDate((prev) => ({ ...prev, [dateStr]: '' }));
   }
@@ -829,6 +888,133 @@ function DoctorDashboard() {
       ? `Panel Clínico · ${doctorUser?.nombre || 'Profesional CADO'}`
       : rawTitle.title,
   };
+
+  // Tarjeta de una orientación (se usa en "Por atender" y en el "Historial").
+  function renderAppointmentCard(app: Appointment, variant: 'pendiente' | 'proxima' | 'historial') {
+    return (
+      <article
+        key={app.id}
+        className={`material-card-tonal rounded-3xl p-6 transition hover:shadow-md ${variant === 'pendiente' ? 'border-l-4 border-amber-500' : ''} ${recentlyClosed.includes(app.id) ? 'opacity-75' : ''}`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <span className="font-mono text-xs font-bold text-[#A14B92]">
+              {app.id}
+            </span>
+            <h2 className="font-title text-2xl font-semibold text-[#513D49]">
+              {app.patientName}
+            </h2>
+            <p className="text-xs text-[#766C75]">
+              {app.date} a las {app.time} hrs · {app.email} · {app.phone}
+            </p>
+            <p className="text-xs text-[#766C75]">Google: {app.syncStatus === 'Sincronizado' ? 'Sincronizado' : 'Pendiente de sincronización'}</p>
+            {variant === 'pendiente' && !recentlyClosed.includes(app.id) && (
+              <p className="text-xs font-semibold text-amber-800">La hora ya pasó: indica si se realizó o si el paciente no asistió.</p>
+            )}
+            {recentlyClosed.includes(app.id) && (
+              <p className="text-xs font-semibold text-[#8A3D7D]">Cerrada recién · se moverá al Historial al cambiar de pestaña.</p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-bold ${
+                app.status === 'Programada'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : app.status === 'Realizada'
+                  ? 'bg-purple-100 text-[#A14B92]'
+                  : 'bg-gray-100 text-gray-700'
+              }`}
+            >
+              {app.status}
+            </span>
+
+            <span
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                app.questionnaire
+                  ? 'bg-purple-100 text-[#8A3D7D]'
+                  : 'bg-gray-100 text-[#766C75]'
+              }`}
+            >
+              {app.questionnaire ? 'Cuestionario completado' : 'Sin cuestionario'}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setOpenAppointmentId(app.id)}
+              className="btn-cado-primary rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
+            >
+              Ver Ficha Clínica y Confort
+            </button>
+          </div>
+        </div>
+
+        {/* ACCIONES RÁPIDAS DE LA CITA */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E7E7] pt-4">
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`tel:${app.phone}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-semibold hover:bg-[#F6F8F8]"
+            >
+              <Phone className="h-3.5 w-3.5 text-[#A14B92]" />
+              <span>Llamar</span>
+            </a>
+
+            {app.meetLink && variant !== 'historial' && (
+              <a
+                href={app.meetLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-semibold text-[#A14B92] hover:bg-[#F8EFF6]"
+              >
+                <Video className="h-3.5 w-3.5" />
+                <span>Google Meet</span>
+              </a>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-xs font-semibold text-[#766C75]">
+              Estado:
+              <select
+                value={app.status}
+                disabled={app.status === 'Cancelada'}
+                  onChange={(e) => changeAppointmentStatus(app, e.target.value as Appointment['status'])}
+                className="ml-2 rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49] disabled:opacity-60"
+              >
+                <option value="Programada" disabled={app.status !== 'Programada'}>Programada</option>
+                <option value="Realizada">Realizada</option>
+                <option value="No asistió">No asistió</option>
+                <option value="Cancelada">Cancelada</option>
+              </select>
+            </label>
+
+            <label className="text-xs font-semibold text-[#766C75]">
+              Derivación:
+              <select
+                value={offlineChanges.derivations?.[app.id]?.next ?? app.derivationStatus ?? 'Sin derivación'}
+                disabled={Boolean(syncingDerivation)}
+                onChange={(e) => changeDerivation(app, e.target.value as DerivationStatus)}
+                className="ml-2 rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49]"
+              >
+                <option value="Sin derivación">Sin derivación</option>
+                <option value="Pendiente presencial">Pendiente presencial</option>
+                <option value="Derivada a Dentalink">Derivada a Dentalink</option>
+              </select>
+            </label>
+            {offlineChanges.derivations?.[app.id] && <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span>Pendiente · Estado del servidor: {app.derivationStatus ?? 'Sin derivación'}</span>
+              {syncingDerivation === app.id && <span role="status">Sincronizando…</span>}
+              <button type="button" className="btn-cado-secondary px-3 text-xs" disabled={Boolean(syncingDerivation)}
+                onClick={() => {
+                  if (removePendingDerivation(app.id)) setOfflineMessage('Derivación local descartada.');
+                }}>Descartar cambio local</button>
+            </div>}
+          </div>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F6F8F8] text-[#513D49] lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -1192,6 +1378,26 @@ function DoctorDashboard() {
           {/* =============================================================== */}
           {section === 'orientaciones' && (
             <div className="space-y-6">
+              {/* PESTAÑAS: POR ATENDER / HISTORIAL */}
+              <div role="group" aria-label="Vista de la bandeja" className="inline-flex flex-wrap gap-1 rounded-2xl border border-[#E2E7E7] bg-white p-1">
+                {([
+                  ['activas', 'Por atender', activeCount],
+                  ['historial', 'Historial', inbox.history.length],
+                ] as const).map(([id, text, count]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={inboxView === id}
+                    onClick={() => showInboxView(id)}
+                    className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                      inboxView === id ? 'bg-[#A14B92] text-white shadow-sm' : 'text-[#513D49] hover:bg-[#F8EFF6]'
+                    }`}
+                  >
+                    {text} ({count})
+                  </button>
+                ))}
+              </div>
+
               {/* FILTROS Y BÚSQUEDA */}
               <div className="flex flex-wrap gap-3">
                 <div className="relative min-w-0 flex-1 basis-56">
@@ -1199,158 +1405,115 @@ function DoctorDashboard() {
                   <input
                     type="text"
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setHistoryLimit(HISTORY_PAGE_SIZE);
+                    }}
                     aria-label="Buscar orientaciones por nombre, código o correo"
                     placeholder="Buscar por nombre, código de cita o correo..."
                     className="w-full rounded-2xl border border-[#B3BFBF] bg-white py-3 pl-11 pr-4 text-xs sm:text-sm outline-none focus:border-[#A14B92]"
                   />
                 </div>
 
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  aria-label="Filtrar por estado clínico"
-                  className="rounded-2xl border border-[#B3BFBF] bg-white px-4 py-3 text-xs font-semibold text-[#513D49] outline-none"
-                >
-                  <option value="todas">Todos los estados</option>
-                  <option value="Programada">Programadas</option>
-                  <option value="Realizada">Realizadas</option>
-                  <option value="Cancelada">Canceladas</option>
-                  <option value="No asistió">No asistió</option>
-                </select>
+                {inboxView === 'historial' && (
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value);
+                      setHistoryLimit(HISTORY_PAGE_SIZE);
+                    }}
+                    aria-label="Filtrar el historial por estado"
+                    className="rounded-2xl border border-[#B3BFBF] bg-white px-4 py-3 text-xs font-semibold text-[#513D49] outline-none"
+                  >
+                    <option value="todas">Todos los estados</option>
+                    <option value="Realizada">Realizadas</option>
+                    <option value="No asistió">No asistió</option>
+                    <option value="Cancelada">Canceladas</option>
+                  </select>
+                )}
               </div>
 
-              {/* LISTA DE CITAS */}
-              {filteredAppointments.length === 0 && clinicalUnavailable ? null : filteredAppointments.length === 0 ? (
+              <p role="status" aria-live="polite" className="text-xs font-semibold text-[#8A3D7D] empty:hidden">{inboxMessage}</p>
+
+              {clinicalUnavailable ? null : inboxView === 'activas' ? (
+                <div className="space-y-8">
+                  {query.trim() && inbox.history.length > 0 && (
+                    <p className="text-xs text-[#766C75]">
+                      También hay {inbox.history.length} coincidencia{inbox.history.length === 1 ? '' : 's'} en el{' '}
+                      <button type="button" onClick={() => showInboxView('historial')} className="font-semibold text-[#A14B92] underline">
+                        Historial
+                      </button>
+                      .
+                    </p>
+                  )}
+
+                  {activeCount === 0 ? (
+                    <div className="rounded-3xl border border-[#E2E7E7] bg-white p-12 text-center space-y-3">
+                      <Users className="mx-auto h-10 w-10 text-[#B3BFBF]" />
+                      <h3 className="font-title text-2xl font-semibold text-[#513D49]">
+                        No se encontraron orientaciones por atender
+                      </h3>
+                      <p className="text-xs text-[#766C75]">
+                        Las nuevas reservas aparecerán aquí. Las ya cerradas están en el Historial.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {inbox.pendingClose.length > 0 && (
+                        <section aria-labelledby="bandeja-pendientes" className="space-y-4">
+                          <h3 id="bandeja-pendientes" className="flex items-center gap-2 text-sm font-bold text-amber-800">
+                            <Clock3 className="h-4 w-4" />
+                            Pendientes de cerrar ({inbox.pendingClose.length})
+                          </h3>
+                          {inbox.pendingClose.map((app) => renderAppointmentCard(app, 'pendiente'))}
+                        </section>
+                      )}
+                      <section aria-labelledby="bandeja-proximas" className="space-y-4">
+                        <h3 id="bandeja-proximas" className="flex items-center gap-2 text-sm font-bold text-[#513D49]">
+                          <CalendarDays className="h-4 w-4 text-[#A14B92]" />
+                          Próximas ({inbox.upcoming.length})
+                        </h3>
+                        {inbox.upcoming.length === 0 ? (
+                          <p className="text-xs text-[#766C75]">No hay orientaciones agendadas a futuro.</p>
+                        ) : (
+                          inbox.upcoming.map((app) => renderAppointmentCard(app, 'proxima'))
+                        )}
+                      </section>
+                    </>
+                  )}
+                </div>
+              ) : filteredHistory.length === 0 ? (
                 <div className="rounded-3xl border border-[#E2E7E7] bg-white p-12 text-center space-y-3">
-                  <Users className="mx-auto h-10 w-10 text-[#B3BFBF]" />
+                  <Archive className="mx-auto h-10 w-10 text-[#B3BFBF]" />
                   <h3 className="font-title text-2xl font-semibold text-[#513D49]">
-                    No se encontraron orientaciones
+                    No hay orientaciones en el historial
                   </h3>
                   <p className="text-xs text-[#766C75]">
-                    Prueba cambiando el filtro de búsqueda o el estado.
+                    Prueba cambiando la búsqueda o el estado.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-4">
-                  {filteredAppointments.map((app) => (
-                    <article
-                      key={app.id}
-                      className="material-card-tonal rounded-3xl p-6 transition hover:shadow-md"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div className="space-y-1">
-                          <span className="font-mono text-xs font-bold text-[#A14B92]">
-                            {app.id}
-                          </span>
-                          <h2 className="font-title text-2xl font-semibold text-[#513D49]">
-                            {app.patientName}
-                          </h2>
-                          <p className="text-xs text-[#766C75]">
-                            {app.date} a las {app.time} hrs · {app.email} · {app.phone}
-                          </p>
-                          <p className="text-xs text-[#766C75]">Google: {app.syncStatus === 'Sincronizado' ? 'Sincronizado' : 'Pendiente de sincronización'}</p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`rounded-full px-3 py-1 text-xs font-bold ${
-                              app.status === 'Programada'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : app.status === 'Realizada'
-                                ? 'bg-purple-100 text-[#A14B92]'
-                                : 'bg-gray-100 text-gray-700'
-                            }`}
-                          >
-                            {app.status}
-                          </span>
-
-                          <span
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                              app.questionnaire
-                                ? 'bg-purple-100 text-[#8A3D7D]'
-                                : 'bg-gray-100 text-[#766C75]'
-                            }`}
-                          >
-                            {app.questionnaire ? 'Cuestionario completado' : 'Sin cuestionario'}
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => setOpenAppointmentId(app.id)}
-                            className="btn-cado-primary rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
-                          >
-                            Ver Ficha Clínica y Confort
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* ACCIONES RÁPIDAS DE LA CITA */}
-                      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E7E7] pt-4">
-                        <div className="flex flex-wrap gap-2">
-                          <a
-                            href={`tel:${app.phone}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-semibold hover:bg-[#F6F8F8]"
-                          >
-                            <Phone className="h-3.5 w-3.5 text-[#A14B92]" />
-                            <span>Llamar</span>
-                          </a>
-
-                          {app.meetLink && (
-                            <a
-                              href={app.meetLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-semibold text-[#A14B92] hover:bg-[#F8EFF6]"
-                            >
-                              <Video className="h-3.5 w-3.5" />
-                              <span>Google Meet</span>
-                            </a>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-3">
-                          <label className="text-xs font-semibold text-[#766C75]">
-                            Estado:
-                            <select
-                              value={app.status}
-                              onChange={(e) =>
-                                updateAppointmentStatus(app.id, e.target.value as Appointment['status'])
-                              }
-                              className="ml-2 rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49]"
-                            >
-                              <option value="Programada">Programada</option>
-                              <option value="Realizada">Realizada</option>
-                              <option value="No asistió">No asistió</option>
-                              <option value="Cancelada">Cancelada</option>
-                            </select>
-                          </label>
-
-                          <label className="text-xs font-semibold text-[#766C75]">
-                            Derivación:
-                            <select
-                              value={offlineChanges.derivations?.[app.id]?.next ?? app.derivationStatus ?? 'Sin derivación'}
-                              disabled={Boolean(syncingDerivation)}
-                              onChange={(e) => changeDerivation(app, e.target.value as DerivationStatus)}
-                              className="ml-2 rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49]"
-                            >
-                              <option value="Sin derivación">Sin derivación</option>
-                              <option value="Pendiente presencial">Pendiente presencial</option>
-                              <option value="Derivada a Dentalink">Derivada a Dentalink</option>
-                            </select>
-                          </label>
-                          {offlineChanges.derivations?.[app.id] && <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span>Pendiente · Estado del servidor: {app.derivationStatus ?? 'Sin derivación'}</span>
-                            {syncingDerivation === app.id && <span role="status">Sincronizando…</span>}
-                            <button type="button" className="btn-cado-secondary px-3 text-xs" disabled={Boolean(syncingDerivation)}
-                              onClick={() => {
-                                if (removePendingDerivation(app.id)) setOfflineMessage('Derivación local descartada.');
-                              }}>Descartar cambio local</button>
-                          </div>}
-                        </div>
-                      </div>
-                    </article>
+                <div className="space-y-6">
+                  <p className="text-xs text-[#766C75]">
+                    Mostrando {visibleHistory.length} de {filteredHistory.length}, de la más reciente a la más antigua.
+                  </p>
+                  {groupByMonth(visibleHistory).map((group) => (
+                    <section key={group.key} aria-labelledby={`historial-${group.key}`} className="space-y-4">
+                      <h3 id={`historial-${group.key}`} className="text-sm font-bold text-[#513D49]">
+                        {group.label} ({group.items.length})
+                      </h3>
+                      {group.items.map((app) => renderAppointmentCard(app, 'historial'))}
+                    </section>
                   ))}
+                  {visibleHistory.length < filteredHistory.length && (
+                    <button
+                      type="button"
+                      onClick={() => setHistoryLimit((limit) => limit + HISTORY_PAGE_SIZE)}
+                      className="btn-cado-secondary w-full rounded-xl px-4 py-2 text-xs font-semibold"
+                    >
+                      Mostrar {Math.min(HISTORY_PAGE_SIZE, filteredHistory.length - visibleHistory.length)} más
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1407,7 +1570,7 @@ function DoctorDashboard() {
                     </h2>
                   </div>
                   <p className="text-xs text-[#766C75]">
-                    Elige una fecha y una hora para habilitarla inmediatamente en la web pública.
+                    Elige cualquier fecha y hora (en pasos de 5 minutos) para habilitarla inmediatamente en la web pública. Cada bloque dura 15 minutos y no puede cruzarse con otro.
                   </p>
 
                   <div className="flex flex-wrap gap-2.5 pt-1">
@@ -1423,9 +1586,10 @@ function DoctorDashboard() {
                     </label>
 
                     <label className="text-xs font-semibold text-[#513D49] flex-1 min-w-[110px]">
-                      Hora (15 min)
+                      Hora (cualquier hora · 15 min)
                       <input
                         type="time"
+                        step={300}
                         value={newSlot}
                         onChange={(e) => setNewSlot(e.target.value)}
                         className="mt-1 w-full rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-normal outline-none focus:border-[#A14B92]"
@@ -1535,6 +1699,7 @@ function DoctorDashboard() {
                     </p>
                   </div>
 
+                  <div className="flex flex-col items-start gap-2 sm:items-end">
                   {/* FILTROS DE VISTA */}
                   <div className="flex flex-wrap items-center gap-2 bg-[#F6F8F8] p-1 rounded-2xl border border-[#E2E7E7] text-xs">
                     <button
@@ -1572,6 +1737,30 @@ function DoctorDashboard() {
                     >
                       Todos
                     </button>
+                  </div>
+
+                  {/* ORDEN DE LOS BLOQUES DENTRO DE CADA DÍA */}
+                  <div role="group" aria-label="Ordenar bloques" className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="font-semibold text-[#766C75]">Ordenar:</span>
+                    {([
+                      ['hora', 'Por hora'],
+                      ['reservadas', 'Reservadas primero'],
+                    ] as const).map(([value, text]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={blockOrder === value}
+                        onClick={() => setBlockOrder(value)}
+                        className={`rounded-full border px-2.5 py-1 font-semibold transition ${
+                          blockOrder === value
+                            ? 'border-[#A14B92] bg-[#A14B92] text-white'
+                            : 'border-[#E2E7E7] bg-white text-[#766C75] hover:text-[#513D49]'
+                        }`}
+                      >
+                        {text}
+                      </button>
+                    ))}
+                  </div>
                   </div>
                 </div>
 
@@ -1670,17 +1859,25 @@ function DoctorDashboard() {
                               )}
 
                               {/* BOTÓN QUITAR TODOS LOS LIBRES DE ESTE DÍA */}
-                              {dayItem.freeTimes.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleClearDateSlots(dayItem.date)}
-                                  className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 transition"
-                                  title="Quitar todos los bloques disponibles de esta fecha"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                  <span>Quitar libres</span>
-                                </button>
-                              )}
+                              {dayItem.freeTimes.length > 0 && (() => {
+                                const clearingDay = dayItem.freeTimes.some((t) =>
+                                  pendingAgendaSlots.includes(`${dayItem.date}|${t}`),
+                                );
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleClearDateSlots(dayItem.date)}
+                                    aria-busy={clearingDay}
+                                    className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 transition disabled:cursor-wait"
+                                    title="Quitar todos los bloques disponibles de esta fecha"
+                                  >
+                                    {clearingDay
+                                      ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
+                                      : <Trash2 className="h-3 w-3" />}
+                                    <span>{clearingDay ? 'Quitando…' : 'Quitar libres'}</span>
+                                  </button>
+                                );
+                              })()}
                             </div>
                           </div>
 
@@ -1692,100 +1889,165 @@ function DoctorDashboard() {
                               </p>
                             ) : (
                               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                                {/* CITAS YA RESERVADAS POR PACIENTES */}
-                                {dayItem.bookedApps.map((bookedApp) => (
-                                  <div
-                                    key={bookedApp.id}
-                                    className="flex flex-col justify-between rounded-xl border border-emerald-300 bg-emerald-50/80 p-3 shadow-sm space-y-2"
-                                  >
-                                    <div className="flex items-center justify-between">
-                                      <span className="font-mono text-xs font-bold text-emerald-900">
-                                        🕒 {bookedApp.time} hrs
-                                      </span>
-                                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
-                                        ● Cita
-                                      </span>
-                                    </div>
-                                    <div>
-                                      <strong className="block text-xs font-semibold text-emerald-950 truncate">
-                                        {bookedApp.patientName}
-                                      </strong>
-                                      <span className="text-[10px] text-emerald-800">
-                                        {bookedApp.comfortProfile.tes
-                                          ? (bookedApp.comfortProfile.tes.music || 'Sin preferencia musical')
-                                          : <>{bookedApp.comfortProfile.soundPreference === 'silencio'
-                                          ? 'Silencio'
-                                          : 'Música'} · {bookedApp.comfortProfile.jawBreaks ? 'Pausas 5m' : 'Sin pausas'}</>}
-                                      </span>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => setOpenAppointmentId(bookedApp.id)}
-                                      className="text-left text-[11px] font-bold text-[#A14B92] hover:underline pt-1 border-t border-emerald-200"
-                                    >
-                                      Ver Ficha Clínica →
-                                    </button>
-                                  </div>
-                                ))}
-
-                                {/* BLOQUES LIBRES PARA RESERVA PÚBLICA */}
-                                {dayItem.freeTimes.map((timeStr) => (
-                                  <div
-                                    key={timeStr}
-                                    className="group flex flex-col justify-between rounded-xl border border-[#E2E7E7] bg-white p-3 hover:border-[#A14B92] hover:shadow-sm transition space-y-2"
-                                  >
-                                    <div className="flex items-center justify-between">
-                                      <span className="font-mono text-xs font-bold text-[#513D49]">
-                                        🕒 {timeStr} hrs
-                                      </span>
-                                      <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-semibold text-[#A14B92] border border-purple-200">
-                                        Disponible
-                                      </span>
-                                    </div>
-                                    <span className="text-[11px] text-[#766C75]">
-                                      Orientación virtual (15 min)
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        saveAgenda([`${dayItem.date}|${timeStr}`])
-                                      }
-                                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 hover:text-red-800 hover:underline pt-1 border-t border-gray-100"
-                                    >
-                                      <span>Quitar este bloque</span>
-                                      <span>×</span>
-                                    </button>
-                                  </div>
-                                ))}
+                                {/* CITAS Y BLOQUES LIBRES, ORDENADOS SEGÚN EL BOTÓN "ORDENAR" */}
+                                {[
+                                  ...dayItem.bookedApps.map((bookedApp) => ({ kind: 'cita' as const, time: bookedApp.time, bookedApp })),
+                                  ...dayItem.freeTimes.map((timeStr) => ({ kind: 'libre' as const, time: timeStr, timeStr })),
+                                ]
+                                  .sort((a, b) =>
+                                    blockOrder === 'reservadas' && a.kind !== b.kind
+                                      ? (a.kind === 'cita' ? -1 : 1)
+                                      : a.time.localeCompare(b.time) || (a.kind === 'cita' ? -1 : 1),
+                                  )
+                                  .map((item) => {
+                                    if (item.kind === 'cita') {
+                                      const { bookedApp } = item;
+                                      return (
+                                        <div
+                                          key={`cita-${bookedApp.id}`}
+                                          className="flex flex-col justify-between rounded-xl border border-emerald-300 bg-emerald-50/80 p-3 shadow-sm space-y-2"
+                                        >
+                                          <div className="flex items-center justify-between">
+                                            <span className="font-mono text-xs font-bold text-emerald-900">
+                                              🕒 {bookedApp.time} hrs
+                                            </span>
+                                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                                              ● Cita
+                                            </span>
+                                          </div>
+                                          <div>
+                                            <strong className="block text-xs font-semibold text-emerald-950 truncate">
+                                              {bookedApp.patientName}
+                                            </strong>
+                                            <span className="text-[10px] text-emerald-800">
+                                              {bookedApp.comfortProfile.tes
+                                                ? (bookedApp.comfortProfile.tes.music || 'Sin preferencia musical')
+                                                : <>{bookedApp.comfortProfile.soundPreference === 'silencio'
+                                                ? 'Silencio'
+                                                : 'Música'} · {bookedApp.comfortProfile.jawBreaks ? 'Pausas 5m' : 'Sin pausas'}</>}
+                                            </span>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() => setOpenAppointmentId(bookedApp.id)}
+                                            className="text-left text-[11px] font-bold text-[#A14B92] hover:underline pt-1 border-t border-emerald-200"
+                                          >
+                                            Ver Ficha Clínica →
+                                          </button>
+                                        </div>
+                                      );
+                                    }
+                                    const { timeStr } = item;
+                                    const removing = pendingAgendaSlots.includes(`${dayItem.date}|${timeStr}`);
+                                    return (
+                                      <div
+                                        key={`libre-${timeStr}`}
+                                        aria-busy={removing}
+                                        className={`group flex flex-col justify-between rounded-xl border p-3 transition duration-300 space-y-2 ${
+                                          removing
+                                            ? 'border-red-200 bg-red-50/40 cursor-wait'
+                                            : 'border-[#E2E7E7] bg-white hover:border-[#A14B92] hover:shadow-sm'
+                                        }`}
+                                      >
+                                        <div
+                                          className={`space-y-2 transition duration-300 ${
+                                            removing ? 'opacity-60 blur-[1px] motion-safe:animate-pulse' : ''
+                                          }`}
+                                        >
+                                        <div className="flex items-center justify-between">
+                                          <span className="font-mono text-xs font-bold text-[#513D49]">
+                                            🕒 {timeStr} hrs
+                                          </span>
+                                          <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-semibold text-[#A14B92] border border-purple-200">
+                                            Disponible
+                                          </span>
+                                        </div>
+                                        <span className="block text-[11px] text-[#766C75]">
+                                          Orientación virtual (15 min)
+                                        </span>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            saveAgenda([`${dayItem.date}|${timeStr}`])
+                                          }
+                                          className={`inline-flex items-center gap-1 text-[11px] font-semibold pt-1 border-t border-gray-100 ${
+                                            removing
+                                              ? 'text-red-700 cursor-wait'
+                                              : 'text-red-600 hover:text-red-800 hover:underline'
+                                          }`}
+                                        >
+                                          {removing ? (
+                                            <>
+                                              <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
+                                              <span>Quitando bloque…</span>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <span>Quitar este bloque</span>
+                                              <span aria-hidden="true">×</span>
+                                            </>
+                                          )}
+                                        </button>
+                                      </div>
+                                    );
+                                  })}
                               </div>
                             )}
 
-                            {/* AGREGAR HORA RÁPIDA A ESTE DÍA */}
-                            <div className="mt-3 flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E7E7]/60 text-xs">
-                              <span className="w-full text-[#766C75] text-[11px] sm:w-auto">
-                                Añadir hora personalizada a este día:
-                              </span>
-                              <input
-                                type="time"
-                                aria-label="Hora personalizada"
-                                value={slotTimeInputByDate[dayItem.date] || ''}
-                                onChange={(e) =>
-                                  setSlotTimeInputByDate((prev) => ({
-                                    ...prev,
-                                    [dayItem.date]: e.target.value,
-                                  }))
-                                }
-                                className="min-w-0 flex-1 rounded-lg border border-[#B3BFBF] bg-white px-2 py-1 text-xs sm:flex-none"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => handleAddCustomSlotToDate(dayItem.date)}
-                                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[#513D49] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#3E2D37]"
-                              >
-                                <Plus className="h-3 w-3" />
-                                <span>Agregar</span>
-                              </button>
-                            </div>
+                            {/* AGREGAR UN BLOQUE MANUAL A CUALQUIER HORA DE ESTE DÍA */}
+                            {(() => {
+                              const typedTime = slotTimeInputByDate[dayItem.date] || '';
+                              const adding = Boolean(typedTime) &&
+                                pendingAgendaSlots.includes(`${dayItem.date}|${typedTime}`);
+                              const inputId = `hora-manual-${dayItem.date}`;
+                              const errorId = `error-hora-${dayItem.date}`;
+                              const error = slotErrorByDate[dayItem.date];
+                              return (
+                                <div className="mt-3 pt-2 border-t border-[#E2E7E7]/60 text-xs">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <label htmlFor={inputId} className="w-full text-[#766C75] text-[11px] sm:w-auto">
+                                      Agregar hora manual (bloque de 15 min):
+                                    </label>
+                                    <input
+                                      id={inputId}
+                                      type="time"
+                                      step={300}
+                                      aria-label="Hora personalizada"
+                                      aria-invalid={Boolean(error)}
+                                      aria-describedby={error ? errorId : undefined}
+                                      value={typedTime}
+                                      onChange={(e) => {
+                                        setSlotTimeInputByDate((prev) => ({
+                                          ...prev,
+                                          [dayItem.date]: e.target.value,
+                                        }));
+                                        setSlotErrorByDate((prev) => ({ ...prev, [dayItem.date]: '' }));
+                                      }}
+                                      className={`min-w-0 flex-1 rounded-lg border bg-white px-2 py-1 text-xs sm:flex-none ${
+                                        error ? 'border-red-400' : 'border-[#B3BFBF]'
+                                      }`}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAddCustomSlotToDate(dayItem.date)}
+                                      aria-busy={adding}
+                                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[#513D49] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#3E2D37] disabled:cursor-wait disabled:opacity-80"
+                                    >
+                                      {adding
+                                        ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
+                                        : <Plus className="h-3 w-3" />}
+                                      <span>{adding ? 'Agregando…' : 'Agregar'}</span>
+                                    </button>
+                                  </div>
+                                  {error && (
+                                    <p id={errorId} role="alert" className="mt-1.5 text-[11px] font-semibold text-red-700">
+                                      {error}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                       );

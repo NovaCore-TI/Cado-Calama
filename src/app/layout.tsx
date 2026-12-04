@@ -90,6 +90,11 @@ export default async function RootLayout({
       postalCode: '1390000',
       addressCountry: 'CL',
     },
+    geo: {
+      '@type': 'GeoCoordinates',
+      latitude: -22.4637181,
+      longitude: -68.924545,
+    },
     medicalSpecialty: 'Dentistry',
     contactPoint: CLINIC.phones.map(phone => ({ '@type': 'ContactPoint', telephone: `+${phone.number}`, contactType: 'Atención al paciente', availableLanguage: 'Spanish' })),
     founder: {

@@ -20,7 +20,7 @@ import {
   publicAppointment,
   verifyQuestionnaireDraft,
 } from "@/lib/patient-access";
-import { futureChileSlot, validContact } from "@/lib/booking-validation";
+import { futureChileBookableSlot, validContact } from "@/lib/booking-validation";
 import { synchronizeAppointment } from "@/lib/calendar-sync";
 import { readDoctorRecords } from "@/lib/doctor-records";
 import { parseClinicalPageOptions } from "@/lib/request-body";
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
       );
     if (
       !validContact(body.patientName, body.email, body.phone) ||
-      !futureChileSlot(body.date, body.time)
+      !futureChileBookableSlot(body.date, body.time)
     )
       throw new AccessError(
         400,
@@ -232,7 +232,7 @@ export async function PATCH(request: NextRequest) {
       throw new AccessError(400, "Referencia inválida.");
     if (
       body.action === "reprogramar" &&
-      !futureChileSlot(body.nuevaFecha, body.nuevaHora)
+      !futureChileBookableSlot(body.nuevaFecha, body.nuevaHora)
     )
       throw new AccessError(400, "Selecciona un bloque virtual futuro.");
     if (!doctorId && (typeof body.action !== "string" || !["cancelar", "reprogramar"].includes(body.action)))

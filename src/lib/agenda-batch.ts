@@ -1,4 +1,20 @@
-import { futureChileSlot, VIRTUAL_TIMES } from "./booking-validation";
+import { futureChileSlot, slotsOverlap, VIRTUAL_TIMES } from "./booking-validation";
+
+/**
+ * Bloques de la grilla estándar (19:00–19:45) que se pueden agregar a una fecha sin
+ * repetir ni cruzarse con bloques o citas que ya existen ese día (incluidos los manuales).
+ */
+export function standardSlotsForDate(date: string, available: string[], occupied: string[], now = new Date()) {
+  const taken = [...available, ...occupied]
+    .filter((key) => key.startsWith(`${date}|`))
+    .map((key) => key.split("|")[1]);
+  return VIRTUAL_TIMES
+    .filter((time) =>
+      futureChileSlot(date, time, now) &&
+      !taken.includes(time) &&
+      !taken.some((other) => slotsOverlap(other, time)))
+    .map((time) => `${date}|${time}`);
+}
 
 export function standardWeekSlots(available: string[], blocked: string[], occupied: string[], now = new Date()) {
   const today = now.toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
@@ -10,10 +26,7 @@ export function standardWeekSlots(available: string[], blocked: string[], occupi
     if (day.getUTCDay() === 0) continue;
     const date = day.toISOString().slice(0, 10);
     if (blocked.includes(date)) continue;
-    for (const time of VIRTUAL_TIMES) {
-      const key = `${date}|${time}`;
-      if (futureChileSlot(date, time, now) && !available.includes(key) && !occupied.includes(key)) slots.push(key);
-    }
+    slots.push(...standardSlotsForDate(date, available, occupied, now));
   }
   return slots;
 }

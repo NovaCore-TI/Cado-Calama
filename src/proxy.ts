@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest) {
     "img-src 'self' data: blob:",
     "font-src 'self' data: blob:",
     `connect-src ${connections.join(" ")}`,
-    `frame-src ${new URL(CLINIC.mapEmbedUrl).origin} https://www.google.com`,
+    `frame-src ${Array.from(new Set(["https://maps.google.com", "https://www.google.com", new URL(CLINIC.mapEmbedUrl).origin])).join(" ")}`,
     "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
