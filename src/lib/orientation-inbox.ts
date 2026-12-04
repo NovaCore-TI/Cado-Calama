@@ -4,6 +4,8 @@
 // y Canceladas, de la más reciente a la más antigua y agrupadas por mes.
 // Funciones puras: no leen la base ni el reloj por su cuenta, para poder probarlas.
 
+import { normalizeSearch } from './text-search';
+
 export const SESSION_MINUTES = 15;
 export const HISTORY_PAGE_SIZE = 10;
 const TIME_ZONE = 'America/Santiago';
@@ -37,10 +39,8 @@ export function isClosedStatus(status: string): boolean {
   return status !== 'Programada';
 }
 
-/** Texto sin tildes ni mayúsculas: "Atención" y "atencion" se encuentran igual. */
-export function normalizeSearch(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-}
+// Misma normalización que el buscador del FAQ (ver text-search.ts).
+export { normalizeSearch };
 
 export function matchesAppointment(appointment: InboxAppointment, term: string): boolean {
   const needle = normalizeSearch(term);

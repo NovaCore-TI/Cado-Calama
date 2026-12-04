@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { FaqItem } from '@/lib/faqs';
 import { CLINIC, whatsappUrl } from '@/lib/clinic';
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
+import { matchesSearchTerms } from '@/lib/text-search';
 import {
   Search,
   X,
@@ -28,13 +29,10 @@ export function FaqDirectory({ items }: { items: FaqItem[] }) {
   };
 
   const filteredFaqs = useMemo(() => {
-    const term = searchTerm.toLowerCase().trim();
     return items.filter((item) => {
       const matchesCategory = selectedCategory === 'todas' || item.category === selectedCategory;
-      const matchesSearch =
-        !term ||
-        item.q.toLowerCase().includes(term) ||
-        item.a.toLowerCase().includes(term);
+      // Ignora tildes y mayúsculas, y acepta las palabras en cualquier orden (CADO-43).
+      const matchesSearch = matchesSearchTerms([item.q, item.a], searchTerm);
       return matchesCategory && matchesSearch;
     });
   }, [items, searchTerm, selectedCategory]);

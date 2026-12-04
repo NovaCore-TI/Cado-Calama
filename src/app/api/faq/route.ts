@@ -3,6 +3,7 @@ import { getPublicFaqs } from '@/lib/faqs';
 import { AccessError, accessFailure, privateJson, requireDoctor } from '@/lib/doctor-auth';
 import { readJsonBody } from '@/lib/request-body';
 import { getServerDatabase } from '@/lib/server-db';
+import { matchesSearchTerms } from '@/lib/text-search';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,13 +52,13 @@ export async function GET(request: NextRequest) {
       if (error) throw new AccessError(503, 'No se pudieron cargar las preguntas frecuentes.');
       return privateJson({ ok: true, data: data || [], count: data?.length || 0 });
     }
-    const q = (request.nextUrl.searchParams.get('q') || '').toLowerCase().trim();
+    const q = request.nextUrl.searchParams.get('q') || '';
     const category = (request.nextUrl.searchParams.get('category') || 'todas').toLowerCase().trim();
     const { items, source } = await getPublicFaqs();
     const data = items.filter(
       (item) =>
         (category === 'todas' || item.category === category) &&
-        (!q || item.q.toLowerCase().includes(q) || item.a.toLowerCase().includes(q)),
+        matchesSearchTerms([item.q, item.a], q),
     );
     return NextResponse.json({ ok: true, source, count: data.length, data });
   } catch (error) {
