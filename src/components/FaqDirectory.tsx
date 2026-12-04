@@ -20,7 +20,7 @@ export function FaqDirectory({ items }: { items: FaqItem[] }) {
   const [openIds, setOpenIds] = useState<number[]>([1, 2]);
   const searchInput = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  useLiveUpdates({ resources: ['faq'], pollMs: 60_000 }, () => router.refresh());
+  useLiveUpdates({ resources: ['faq'], pollMs: 60_000, skipInitialConnect: true }, () => router.refresh());
 
   const toggleAccordion = (id: number) => {
     setOpenIds((prev) =>

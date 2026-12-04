@@ -164,6 +164,7 @@ export interface CadoContextType {
   loginDoctor: (
     email: string,
     pass: string,
+    options?: { background?: boolean },
   ) => Promise<{ ok: boolean; error?: string; locked?: boolean }>;
   logoutDoctor: () => Promise<void>;
 }
@@ -493,6 +494,9 @@ export function CadoProvider({
     if (reason === 'change') setLastRealtimeEvent(new Date().toISOString());
     if (resource === 'availability' || reason === 'poll') await refreshAvailability();
     else if (resource === 'blog') await refreshBlog();
+    // Al conectarse el canal público solo se recarga lo que ese canal vigila
+    // (agenda y blog). Antes recargaba todo el panel y duplicaba solicitudes al abrirlo.
+    else if (reason === 'connected') await Promise.all([refreshAvailability(), refreshBlog()]);
     else await refreshSupabaseData({ silent: true });
   });
   const privateRealtime = useLiveUpdates({
@@ -504,6 +508,9 @@ export function CadoProvider({
     else if (resource === 'blog') await refreshBlog();
     else if (resource === 'appointments') await refreshAppointments(true);
     else if (resource === 'profile') return;
+    // La carga inicial del panel ya trajo todo: al unirse al canal basta revisar
+    // las citas por si llegó una reserva entre la carga y la suscripción.
+    else if (reason === 'connected') await refreshAppointments(true);
     else await refreshSupabaseData({ silent: true });
   });
   const realtimeConnected = publicRealtime && (!isDoctorLoggedIn || privateRealtime);
@@ -638,7 +645,7 @@ export function CadoProvider({
       window.removeEventListener("online", onOnline);
     };
   }, [isDoctorLoggedIn, logoutDoctor]);
-  const loginDoctor: CadoContextType["loginDoctor"] = async (email, pass) => {
+  const loginDoctor: CadoContextType["loginDoctor"] = async (email, pass, options) => {
     clearPrivate();
     try {
       const [result, client] = await Promise.all([
@@ -652,7 +659,15 @@ export function CadoProvider({
       const stored = await client.auth.setSession(result.session);
       if (stored.error) throw Error("No se pudo guardar la sesión de acceso.");
       acceptDoctor(result.doctor);
-      await refreshSupabaseData();
+      if (options?.background) {
+        // El formulario de acceso no espera los datos del panel: entra de inmediato
+        // y el panel muestra "cargando" mientras llegan. La API de login ya verificó
+        // al profesional, así que /admin no repite la verificación ni la carga.
+        lastSyncedDoctor.current = result.doctor.id;
+        void refreshSupabaseData();
+      } else {
+        await refreshSupabaseData();
+      }
       return { ok: true };
     } catch (error) {
       await Promise.allSettled([

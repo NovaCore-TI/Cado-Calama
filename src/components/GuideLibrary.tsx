@@ -24,7 +24,7 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
   const [reload, setReload] = useState(0);
   // Editor del panel: "nueva" para crear, una guía para editarla, null cerrado.
   const [editing, setEditing] = useState<GuideItem | "nueva" | null>(null);
-  useLiveUpdates({ scope: admin ? 'staff' : 'public', resources: ['guides'] }, () => setReload(value => value + 1));
+  useLiveUpdates({ scope: admin ? 'staff' : 'public', resources: ['guides'], skipInitialConnect: initialGuides !== undefined }, () => setReload(value => value + 1));
   useEffect(() => {
     if (reload === 0 && initialGuides !== undefined) return;
     const controller = new AbortController();

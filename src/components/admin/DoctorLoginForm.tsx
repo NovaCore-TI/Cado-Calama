@@ -34,7 +34,8 @@ export function DoctorLoginForm() {
     setFieldErrors({});
     setPending(true);
     try {
-      const result = await loginDoctor(trimmedEmail, password);
+      // Entra al panel apenas se valida el acceso; los datos se cargan ya dentro del panel.
+      const result = await loginDoctor(trimmedEmail, password, { background: true });
       if (result.ok) {
         router.replace("/admin");
       } else setError(result.error || "No se pudo iniciar sesión.");

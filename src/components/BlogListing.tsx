@@ -57,7 +57,7 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
       if (!signal?.aborted && request === sequence.current) setError('No se pudieron actualizar los artículos. Volveremos a intentarlo automáticamente.');
     }
   }, []);
-  useLiveUpdates({ resources: ['blog'] }, () => load());
+  useLiveUpdates({ resources: ['blog'], skipInitialConnect: true }, () => load());
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
   const [searchQuery, setSearchQuery] = useState('');
   const categories = ['Todos', 'Miedo Dental', 'Cuidados', 'Bruxismo', 'Urgencias'];
