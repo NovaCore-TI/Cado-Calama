@@ -261,6 +261,7 @@ export function CadoProvider({
     latencyMs: 0,
     message: "Comprobando conexión…",
   });
+  const [notice, setNotice] = useState<{ id: number; message: string } | null>(null);
   const [lastRealtimeEvent, setLastRealtimeEvent] = useState<string | null>(null);
   const authorized = useRef(false);
   const privateVersion = useRef(0);
@@ -706,6 +707,11 @@ export function CadoProvider({
     void refreshSupabaseData();
     return app;
   }, [refreshSupabaseData]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const mutate = async (
     operation: () => Promise<void>,
     refresh: () => Promise<void> = () => refreshSupabaseData({ silent: true }),
@@ -722,7 +728,7 @@ export function CadoProvider({
           ? error.message
           : "No se pudo guardar el cambio.";
       setSupabaseStatus((s) => ({ ...s, message }));
-      window.alert(message);
+      setNotice({ id: Date.now(), message });
       return false;
     }
   };
@@ -921,6 +927,24 @@ export function CadoProvider({
       }}
     >
       {children}
+      {notice && (
+        <aside
+          role="alert"
+          aria-live="assertive"
+          className="fixed bottom-5 right-5 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-red-200 bg-white px-4 py-3.5 text-xs text-red-900 shadow-[0_16px_40px_rgba(81,61,73,0.18)]"
+        >
+          <span className="mt-0.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-red-600" aria-hidden="true" />
+          <p className="flex-1 leading-relaxed font-medium">{notice.message}</p>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Cerrar aviso"
+            className="rounded-lg px-1.5 py-0.5 font-semibold text-red-700 hover:bg-red-50"
+          >
+            ✕
+          </button>
+        </aside>
+      )}
     </CadoContext.Provider>
   );
 }

@@ -115,10 +115,15 @@ test('Panel: Por atender muestra solo Programadas y el historial se pagina de a 
   assert.match(label(tree), /Pendientes de cerrar \(1\)/);
   assert.match(label(tree), /Historial \(12\)/);
 
-  // Marcar Realizada: pide confirmación, guarda y la deja a la vista hasta cambiar de pestaña.
+  // Marcar Realizada: abre el diálogo propio de confirmación, guarda al confirmar y deja la cita a la vista.
   const select = nodes(tree).find((n) => n.type === 'select' && n.props.value === 'Programada');
   select.props.onChange({ target: { value: 'Realizada' } });
-  assert.equal(confirms.length, 1);
+  assert.equal(confirms.length, 0, 'no usa window.confirm nativo del navegador');
+  assert.deepEqual(changes, [], 'espera confirmación antes de guardar');
+  const dialogNode = nodes(render()).find((n) => typeof n.type === 'function' && n.props?.dialog?.onConfirm);
+  assert.ok(dialogNode, 'abre el modal de confirmación propio de CADO');
+  dialogNode.props.dialog.onConfirm();
+  dialogNode.props.onClose();
   assert.deepEqual(changes, [['leo', 'Realizada']]);
 
   button(render(), /^Historial/).props.onClick();
