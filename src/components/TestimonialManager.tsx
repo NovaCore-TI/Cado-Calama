@@ -17,6 +17,7 @@ import {
 import { CLINIC } from '@/lib/clinic';
 import { googleReviewUrl, MAX_TESTIMONIAL_BYTES, type Testimonial } from '@/lib/testimonials';
 import { formatBytes } from '@/lib/blog-images';
+import { prepareImageForUpload } from '@/lib/client-image-prep';
 import { matchesSearchTerms } from '@/lib/text-search';
 import {
   clearAutosaveDraft,
@@ -153,7 +154,7 @@ export default function TestimonialManager() {
   function selectImageFile(file: File | undefined | null) {
     if (!file) return;
     if (file.size > MAX_TESTIMONIAL_BYTES) {
-      setFieldErrors(prev => ({ ...prev, imagen: 'La imagen debe pesar como máximo 4 MB.' }));
+      setFieldErrors(prev => ({ ...prev, imagen: 'La imagen debe pesar como máximo 5 MB.' }));
       return;
     }
     setFieldErrors(prev => ({ ...prev, imagen: undefined }));
@@ -205,7 +206,7 @@ export default function TestimonialManager() {
     if (!selectedFile || selectedFile.size === 0) {
       nextErrors.imagen = 'Selecciona o arrastra una captura de imagen (PNG, JPG, WebP, AVIF, GIF o TIFF).';
     } else if (selectedFile.size > MAX_TESTIMONIAL_BYTES) {
-      nextErrors.imagen = 'La imagen debe pesar como máximo 4 MB.';
+      nextErrors.imagen = 'La imagen debe pesar como máximo 5 MB.';
     }
     if (cleanText.length < 10 || cleanText.length > 2000) {
       nextErrors.texto_alternativo = 'Incluye la transcripción de la reseña (mínimo 10 caracteres).';
@@ -223,11 +224,12 @@ export default function TestimonialManager() {
     setNotice(null);
     setBusy(true);
     try {
+      const preparedFile = await prepareImageForUpload(selectedFile!);
       const form = new FormData();
       form.set('titulo', cleanTitle);
       form.set('texto_alternativo', cleanText);
       form.set('source_url', cleanSource);
-      form.set('imagen', selectedFile!);
+      form.set('imagen', preparedFile);
       if (publishNow) form.set('publicar_ahora', 'true');
 
       const response = await fetch('/api/testimonios', { method: 'POST', body: form });
@@ -357,7 +359,7 @@ export default function TestimonialManager() {
               Subir reseña de paciente
             </h2>
             <p className="mt-1 text-xs leading-6 text-[#665D66]">
-              Sube la captura en PNG, JPG, WebP, AVIF, GIF o TIFF (hasta 4 MB). La plataforma la comprime automáticamente a WebP ligero y genera 4 tamaños responsivos.
+              Sube la captura en PNG, JPG, WebP, AVIF, GIF o TIFF (hasta 5 MB). La plataforma la comprime automáticamente a WebP ligero y genera 4 tamaños responsivos.
             </p>
             {autosavedAt && dirty && (
               <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#8A3D7D]">
@@ -398,7 +400,7 @@ export default function TestimonialManager() {
           {/* ZONA DE CARGA DE IMAGEN (DRAG & DROP + PREVIEW) */}
           <div className="space-y-2.5">
             <span className="block text-xs font-semibold text-[#513D49]">
-              1. Captura de la reseña (PNG, JPG, WebP, AVIF, GIF o TIFF · máx. 4 MB)
+              1. Captura de la reseña (PNG, JPG, WebP, AVIF, GIF o TIFF · máx. 5 MB)
             </span>
 
             <input

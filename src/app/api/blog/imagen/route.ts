@@ -19,13 +19,13 @@ export async function POST(request: NextRequest) {
   try {
     const { doctor } = await requireDoctor(request);
     if (Number(request.headers.get("content-length")) > MAX_BLOG_IMAGE_BYTES + 65_536) {
-      throw new AccessError(413, "La imagen debe pesar como máximo 4 MB.");
+      throw new AccessError(413, "La imagen debe pesar como máximo 5 MB.");
     }
     const form = await request.formData();
     const file = form.get("imagen");
     const alt = String(form.get("alt") || "").trim().slice(0, 240);
     if (!(file instanceof File) || !file.size || file.size > MAX_BLOG_IMAGE_BYTES) {
-      throw new AccessError(400, "Selecciona una imagen PNG, JPG, WebP, AVIF, GIF o TIFF de hasta 4 MB.");
+      throw new AccessError(400, "Selecciona una imagen PNG, JPG, WebP, AVIF, GIF o TIFF de hasta 5 MB.");
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const type = detectBlogImageType(bytes);

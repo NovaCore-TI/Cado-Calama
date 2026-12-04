@@ -5,6 +5,7 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { parseArticleContent, safeArticleLink } from "@/lib/article-content";
 import { ACCEPTED_IMAGE_MIME, formatBytes, MAX_BLOG_IMAGE_BYTES, safeBlogImageUrl } from "@/lib/blog-images";
+import { prepareImageForUpload } from "@/lib/client-image-prep";
 
 const ArticleImageNode = Node.create({
   name: "image",
@@ -139,7 +140,7 @@ export default function RichTextEditor({
     if (!file) return;
     if (file.size > MAX_BLOG_IMAGE_BYTES) {
       setImageStatus("");
-      setImageError("La imagen debe pesar como máximo 4 MB.");
+      setImageError("La imagen debe pesar como máximo 5 MB.");
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -147,8 +148,9 @@ export default function RichTextEditor({
     setImageError("");
     setImageStatus("Comprimiendo imagen a WebP…");
     try {
+      const preparedFile = await prepareImageForUpload(file);
       const form = new FormData();
-      form.set("imagen", file);
+      form.set("imagen", preparedFile);
       form.set("alt", imageAlt.trim());
       const response = await fetch("/api/blog/imagen", { method: "POST", body: form });
       const result = await response.json();
@@ -236,7 +238,7 @@ export default function RichTextEditor({
       {imageOpen && (
         <div className="space-y-2 border-b border-[#E2E7E7] bg-[#F6F8F8] px-3 py-3 text-xs">
           <p className="font-semibold text-[#513D49]">
-            Insertar imagen (PNG, JPG, WebP, AVIF, GIF o TIFF · máx. 4 MB · compresión automática a WebP)
+            Insertar imagen (PNG, JPG, WebP, AVIF, GIF o TIFF · máx. 5 MB · compresión automática a WebP)
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <input
