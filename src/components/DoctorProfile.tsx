@@ -4,6 +4,14 @@ import { CheckCircle2, ImageIcon } from 'lucide-react';
 import { CLINIC, whatsappUrl } from '@/lib/clinic';
 import { DentalinkLink } from './DentalinkLink';
 import { WhatsAppIcon } from './WhatsAppIcon';
+import { serializeStructuredData } from '@/lib/site';
+import { dentistStructuredData } from '@/lib/structured-data';
+
+// Temas de cada especialista para su ficha de Google (SEO local).
+const KNOWS_ABOUT = {
+  'dr-juan-cruz-mandiola': ['Trastornos temporomandibulares (TTM)', 'Dolor orofacial', 'Bruxismo'],
+  'dr-oscar-albanes-hidalgo': ['Endodoncia', 'Tratamiento de conducto', 'Dolor dental agudo'],
+} as const;
 
 export const profiles = {
   juan: {
@@ -90,7 +98,10 @@ export function doctorMetadata(profile: Profile): Metadata {
 }
 
 export function DoctorProfile({ profile }: { profile: Profile }) {
+  const slug = profile.path.replace('/equipo/', '') as keyof typeof KNOWS_ABOUT;
   return <div className="space-y-12 px-5 py-12 sm:px-8 sm:py-16">
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(
+      dentistStructuredData(slug, { description: profile.description, knowsAbout: [...KNOWS_ABOUT[slug]] })) }} />
     <section className="material-card-tonal mx-auto grid max-w-6xl gap-8 rounded-3xl p-6 sm:p-10 lg:grid-cols-[2fr_1fr]">
       <div className="space-y-5">
         <p className="section-eyebrow">{profile.eyebrow}</p>

@@ -4,6 +4,7 @@ import { CLINIC, TES_URL, SAV_URL, whatsappUrl } from '@/lib/clinic';
 import { SavSteps } from '@/components/SavSteps';
 import { WhatsAppIcon } from '@/components/WhatsAppIcon';
 import { SITE_URL, serializeStructuredData } from '@/lib/site';
+import { dentistStructuredData } from '@/lib/structured-data';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -66,15 +67,12 @@ const credentials = [
 export default function JavierPage() {
   return (
     <div className="bg-white text-[#513D49]">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData({
-        '@context': 'https://schema.org', '@type': 'Person', '@id': `${SITE_URL}/equipo/dr-javier-beiza#persona`,
-        name: 'Dr. Javier Beiza Ayala', jobTitle: 'Cirujano Dentista', url: `${SITE_URL}/equipo/dr-javier-beiza`,
-        image: `${SITE_URL}/brand/atencion-dental-cado-calama.webp`,
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(dentistStructuredData('dr-javier-beiza', {
         description: 'Más de 13 años de trayectoria clínica. Atención a pacientes con miedo dental, urgencias y exodoncias en Calama.',
-        worksFor: { '@id': `${SITE_URL}/#clinica` },
-        address: { '@type': 'PostalAddress', streetAddress: CLINIC.streetAddress, addressLocality: 'Calama', addressRegion: 'Antofagasta', addressCountry: 'CL' },
-        telephone: `+${CLINIC.phones[0].number}`,
-      }) }} />
+        image: `${SITE_URL}/brand/atencion-dental-cado-calama.webp`,
+        knowsAbout: ['Urgencias dentales', 'Exodoncia', 'Atención de pacientes con miedo dental'],
+        sameAs: ['https://web.facebook.com/profile.php?id=61576124521775'],
+      })) }} />
       {/* SECCIÓN HERO: PERFIL DEL PROFESIONAL */}
       <section className="relative overflow-hidden bg-[#F6F8F8] px-6 py-16 sm:py-24">
         <div

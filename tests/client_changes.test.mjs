@@ -10,9 +10,13 @@ const jsonRequest = (method, body) => new NextRequest('https://cado.example/api/
 
 test('search canonicals remain public when OAuth uses a local development URL', () => {
   const { resolveSiteUrl } = loadTs('src/lib/site.ts');
-  assert.equal(resolveSiteUrl({ NEXT_PUBLIC_APP_URL: 'http://localhost:3000' }), 'https://cado-calama.vercel.app');
-  assert.equal(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: 'https://localhost:3000' }), 'https://cado-calama.vercel.app');
-  assert.equal(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: 'https://www.cadoodontologia.cl/' }), 'https://cado-calama.vercel.app');
+  assert.equal(resolveSiteUrl({ NEXT_PUBLIC_APP_URL: 'http://localhost:3000' }), 'https://cadocalama.cl');
+  assert.equal(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: 'https://localhost:3000' }), 'https://cadocalama.cl');
+  assert.equal(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: 'https://www.cadoodontologia.cl/' }), 'https://cadocalama.cl');
+  // Las direcciones de Vercel (producción y vistas previas) no compiten con el dominio propio.
+  assert.equal(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: 'https://cado-calama.vercel.app' }), 'https://cadocalama.cl');
+  assert.equal(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: 'https://cado-calama-git-test-novacore.vercel.app' }), 'https://cadocalama.cl');
+  assert.equal(resolveSiteUrl({}), 'https://cadocalama.cl');
   assert.equal(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: 'https://clinica.example/' }), 'https://clinica.example');
 });
 
@@ -20,8 +24,8 @@ test('sitemap retains real public pages when the article database is unavailable
   const db = database(() => ({ data: null, error: { code: '08006' } }));
   const { default: sitemap } = loadTs('src/app/sitemap.ts', { '@/lib/supabase': { supabase: db } });
   const entries = await sitemap();
-  assert.ok(entries.some(entry => entry.url === 'https://cado-calama.vercel.app/equipo/dr-oscar-albanes-hidalgo'));
-  assert.ok(entries.some(entry => entry.url === 'https://cado-calama.vercel.app/endodoncia-calama'));
+  assert.ok(entries.some(entry => entry.url === 'https://cadocalama.cl/equipo/dr-oscar-albanes-hidalgo'));
+  assert.ok(entries.some(entry => entry.url === 'https://cadocalama.cl/endodoncia-calama'));
   assert.ok(entries.every(entry => !entry.url.includes('localhost') && !entry.url.includes('/cuestionario')));
 });
 
