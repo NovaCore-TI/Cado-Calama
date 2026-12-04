@@ -257,8 +257,16 @@ export default function RichTextEditor({
               disabled={disabled || imageBusy}
               aria-label="Seleccionar imagen para el artículo"
               onChange={(e) => void uploadInlineImage(e.target.files?.[0])}
-              className="text-xs text-[#513D49] file:mr-2 file:rounded-lg file:border-0 file:bg-[#A14B92] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-[#8A3D7D]"
+              className="sr-only"
             />
+            <button
+              type="button"
+              disabled={disabled || imageBusy}
+              onClick={() => fileInputRef.current?.click()}
+              className="btn-cado-primary rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:opacity-60"
+            >
+              {imageBusy ? "Comprimiendo…" : "Seleccionar imagen"}
+            </button>
           </div>
           {imageStatus && <p role="status" className="text-emerald-800">{imageStatus}</p>}
           {imageError && <p role="alert" className="text-red-700">{imageError}</p>}
