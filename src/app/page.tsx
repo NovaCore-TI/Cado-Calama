@@ -11,11 +11,13 @@ import { WhatsAppIcon } from '@/components/WhatsAppIcon';
 import { ScrollReveal } from '@/components/ScrollReveal';
 import { getServerDatabase } from '@/lib/server-db';
 import { TESTIMONIAL_FIELDS, type Testimonial } from '@/lib/testimonials';
+import { serializeStructuredData } from '@/lib/site';
+import { websiteStructuredData } from '@/lib/structured-data';
 
 export const metadata: Metadata = {
   ...publicMetadata({
     path: '/',
-    title: 'CADO | Dolor Orofacial y Urgencias Dentales en Calama',
+    title: 'CADO Odontología Calama | Dolor Orofacial y Urgencias Dentales',
     description: 'Centro odontológico en Calama dedicado al dolor orofacial, urgencias dentales, endodoncia y TTM. Atención especializada con un trato cercano y humano.',
     absolute: true,
   }),
@@ -50,6 +52,7 @@ export default async function HomePage() {
   preload('/fonts/cormorant-home-title.woff2', { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   const initialTestimonials = await loadInitialTestimonials();
   return <div id="cado-home" className="home-page bg-white text-[#513D49]">
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(websiteStructuredData()) }} />
     <ScrollReveal rootId="cado-home" />
     <section className="relative border-b border-[#E2E7E7] bg-[#F6F8F8]">
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 py-14 sm:py-20 lg:grid-cols-[1.05fr_.95fr] lg:gap-16 lg:py-24">

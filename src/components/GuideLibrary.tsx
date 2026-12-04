@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, FileText, RefreshCw } from "lucide-react";
+import { Download, FileText, Pencil, Plus, RefreshCw } from "lucide-react";
 import { Modal } from "./Modal";
 import { PdfPreview } from "./PdfPreview";
+import { GuideEditor } from "./GuideEditor";
 import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 import { CLINIC } from '@/lib/clinic';
 
@@ -21,6 +22,8 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
   const [selected, setSelected] = useState<GuideItem | null>(null);
   const [pendingToggle, setPendingToggle] = useState<GuideItem | null>(null);
   const [reload, setReload] = useState(0);
+  // Editor del panel: "nueva" para crear, una guía para editarla, null cerrado.
+  const [editing, setEditing] = useState<GuideItem | "nueva" | null>(null);
   useLiveUpdates({ scope: admin ? 'staff' : 'public', resources: ['guides'] }, () => setReload(value => value + 1));
   useEffect(() => {
     if (reload === 0 && initialGuides !== undefined) return;
@@ -72,6 +75,12 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
     finally { setBusy(null); }
   };
   return <>
+    {admin && <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-xs leading-5 text-[#665D66]">Crea una guía escribiendo su contenido. Quedará como borrador hasta que la revises y publiques.</p>
+      <button type="button" onClick={() => { setMessage(""); setEditing("nueva"); }} className="btn-cado-primary inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold">
+        <Plus size={16} aria-hidden="true" /> Nueva guía
+      </button>
+    </div>}
     <div className="min-h-8" aria-live="polite">
       {loading && <p className="text-sm text-[#665D66]">Cargando biblioteca…</p>}
       {message && <p role="status" className="text-sm text-emerald-800">{message}</p>}
@@ -92,6 +101,7 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
           <p className="text-xs text-[#665D66]">{guide.pages} {guide.pages === 1 ? "página" : "páginas"} · {(guide.bytes / 1024).toFixed(1)} KB · PDF</p>
           <button onClick={() => setSelected(guide)} className="text-sm font-semibold text-[#8A3D7D] underline">Previsualizar guía<span className="sr-only">: {guide.titulo}</span></button>
           <button disabled={!!busy} onClick={() => void download(guide)} className="btn-cado-primary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-60"><Download size={16} />{busy === guide.id ? "Procesando…" : "Descargar guía PDF"}</button>
+          {admin && <button type="button" disabled={!!busy} onClick={() => { setMessage(""); setEditing(guide); }} className="btn-cado-secondary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-60"><Pencil size={14} aria-hidden="true" />Editar texto<span className="sr-only">: {guide.titulo}</span></button>}
           {admin && <button disabled={!!busy} onClick={() => setPendingToggle(guide)} className="btn-cado-secondary w-full rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-60">{guide.activo ? "Retirar publicación" : "Revisar y publicar"}</button>}
         </div>
       </article>)}
@@ -114,6 +124,12 @@ export function GuideLibrary({ admin = false, initialGuides }: { admin?: boolean
         </div>
       </section>
     </Modal>}
+    {editing && <GuideEditor
+      guide={editing === "nueva" ? null : editing}
+      categories={[...new Set(guides.map(guide => guide.categoria))]}
+      onClose={() => setEditing(null)}
+      onSaved={text => { setEditing(null); setError(""); setMessage(text); setReload(value => value + 1); }}
+    />}
     {selected && <Modal labelledBy="guide-preview-title" onClose={() => setSelected(null)}>
       <section className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-5 sm:p-8">
         <div className="mb-5 flex items-start justify-between gap-3"><h2 id="guide-preview-title" className="font-title text-2xl font-semibold">{selected.titulo}</h2><button onClick={() => setSelected(null)} className="btn-cado-secondary shrink-0 rounded-xl px-3 py-2 text-sm">Cerrar</button></div>

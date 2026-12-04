@@ -11,10 +11,13 @@ function configuredUrl() {
 export function DentalinkLink({ label, compact = false, primary = false, phone }: { label?: string; compact?: boolean; primary?: boolean; phone?: string }) {
   const url = configuredUrl();
   const whatsapp = whatsappUrl("Hola, quisiera coordinar una consulta presencial en CADO.", phone);
+  // En modo compacto la nota va debajo del botón: así el botón queda a la misma
+  // altura que los botones vecinos cuando se muestran en una fila.
+  const compactNote = <p className="text-xs leading-6 text-[#665D66]">{url
+    ? "Agenda externa en Dentalink · abre otra pestaña."
+    : "Coordinación presencial por WhatsApp."}</p>;
   return <div className="max-w-md space-y-2 text-sm">
-    {compact ? <p className="text-xs leading-6 text-[#665D66]">{url
-      ? "Agenda externa en Dentalink · abre otra pestaña."
-      : "Coordinación presencial por WhatsApp."}</p> : <p className="text-xs leading-6 text-[#665D66]">{url
+    {!compact && <p className="text-xs leading-6 text-[#665D66]">{url
       ? "La reserva presencial se realiza en Dentalink. El enlace abre su agenda externa en otra pestaña."
       : "La agenda presencial en línea aún no está habilitada. Coordina tu consulta con CADO por WhatsApp."}</p>}
     <a href={url || whatsapp} target="_blank" rel="noopener noreferrer"
@@ -22,6 +25,7 @@ export function DentalinkLink({ label, compact = false, primary = false, phone }
       {url ? <><span>{label || 'Continuar a Dentalink'}</span><ArrowUpRight size={16} aria-hidden="true" /></> : <><MessageCircle size={16} aria-hidden="true" /><span>{label || 'Coordinar por WhatsApp'}</span></>}
       <span className="sr-only"> (sitio externo, abre otra pestaña)</span>
     </a>
+    {compact && compactNote}
     {url && <p className="text-xs leading-6 text-[#665D66]">Si la agenda no funciona, puedes <a href={whatsapp}
       target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-[#8A3D7D] underline">
       Coordinar por WhatsApp<span className="sr-only"> (sitio externo, abre otra pestaña)</span>

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { SITE_URL, serializeStructuredData } from '@/lib/site';
-import { CLINIC } from '@/lib/clinic';
+import { clinicStructuredData } from '@/lib/structured-data';
 import './globals.css';
 import { SiteShell } from '@/components/SiteShell';
 import { CadoBoundary } from '@/context/CadoBoundary';
@@ -29,9 +29,10 @@ export const metadata: Metadata = {
     'Edificio Espacio Parque Calama',
     'Bruxismo turnos mineros Calama',
     'CADO Odontología',
+    'CADO Calama',
   ],
-  authors: [{ name: 'Dr. Javier Beiza Ayala' }, { name: 'NovaCore INACAP' }],
-  creator: 'NovaCore — Proyecto de Integración INACAP Calama',
+  authors: [{ name: 'Dr. Javier Beiza Ayala' }, { name: 'NovaCore', url: 'https://github.com/NovaCore-TI' }],
+  creator: 'NovaCore',
   publisher: 'CADO Odontología',
   formatDetection: {
     telephone: true,
@@ -69,42 +70,7 @@ export default async function RootLayout({
 }) {
   // Reading request headers opts HTML into rendering with its own nonce.
   const nonce = (await headers()).get('x-nonce') ?? undefined;
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': ['Dentist', 'MedicalClinic', 'LocalBusiness'],
-    '@id': `${SITE_URL}/#clinica`,
-    name: 'CADO - Centro Avanzado de Dolor Orofacial',
-    alternateName: 'CADO Odontología',
-    sameAs: [CLINIC.mapsUrl],
-    hasMap: CLINIC.directionsUrl,
-    image: `${SITE_URL}/brand/clinica-cado-calama.webp`,
-    logo: `${SITE_URL}/brand/image2.png`,
-    telephone: `+${CLINIC.phones[0].number}`,
-    email: CLINIC.email,
-    url: SITE_URL,
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: CLINIC.streetAddress,
-      addressLocality: 'Calama',
-      addressRegion: 'Antofagasta',
-      postalCode: '1390000',
-      addressCountry: 'CL',
-    },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: -22.4637181,
-      longitude: -68.924545,
-    },
-    medicalSpecialty: 'Dentistry',
-    contactPoint: CLINIC.phones.map(phone => ({ '@type': 'ContactPoint', telephone: `+${phone.number}`, contactType: 'Atención al paciente', availableLanguage: 'Spanish' })),
-    founder: {
-      '@type': 'Person',
-      name: 'Dr. Javier Beiza Ayala',
-      jobTitle: 'Cirujano Dentista',
-      description:
-        'Cirujano dentista cuyo enfoque de atención en CADO prioriza la escucha, la claridad y el respeto.',
-    },
-  };
+  const jsonLd = clinicStructuredData();
 
   return (
     <html lang="es" data-scroll-behavior="smooth">
