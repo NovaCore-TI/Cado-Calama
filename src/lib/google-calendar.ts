@@ -33,6 +33,7 @@ export function getDoctorGoogleAuthUrl(
 
   return oauth2Client.generateAuthUrl({
     access_type: "offline",
+    include_granted_scopes: true,
     prompt: "consent", // Obliga a Google a devolver refresh_token
     scope: [
       "https://www.googleapis.com/auth/calendar.events",
