@@ -70,11 +70,21 @@
   --font-caveat: 'Caveat', cursive;
   --font-poppins: 'Poppins', sans-serif;
   
-  /* CADO Official Colors */
+  /* CADO Official Colors (60% White / 20% Purple / 15% Silver / 5% Deep Plum) */
   --cado-purple: #A14B92;
+  --cado-purple-hover: #8C3C7E;
+  --cado-purple-text: #8A3D7D;
+  --cado-purple-soft: #F8EFF6;
   --cado-silver: #B3BFBF;
+  --cado-silver-light: #F6F8F8;
+  --cado-silver-border: #E2E7E7;
   --cado-dark: #513D49;
+  --cado-dark-hover: #412E3B;
+  --cado-body: #5C4E57;
   --cado-white: #FFFFFF;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
   --md-primary: var(--cado-purple);
   --md-on-primary: var(--cado-white);
@@ -108,12 +118,272 @@ html { scroll-behavior: smooth; }
 footer a:focus-visible { outline-color: white; }
 footer li a { display: inline-block; min-height: 24px; }
 
-.section-eyebrow {
-  color: #A14B92;
-  font-size: .75rem;
-  font-weight: 700;
-  letter-spacing: .2em;
-  text-transform: uppercase;
+@layer components {
+  .section-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    color: var(--cado-purple-text);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+  }
+
+  .section-eyebrow::before {
+    content: "";
+    display: inline-block;
+    width: 1.35rem;
+    height: 1.5px;
+    border-radius: 999px;
+    background: var(--cado-purple);
+    flex-shrink: 0;
+  }
+
+  .section-eyebrow-light {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    color: rgba(255, 255, 255, .92);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+  }
+
+  .section-eyebrow-light::before {
+    content: "";
+    display: inline-block;
+    width: 1.35rem;
+    height: 1.5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .75);
+    flex-shrink: 0;
+  }
+
+  .material-card {
+    background: var(--md-surface);
+    border: 1px solid var(--md-outline-variant);
+    color: var(--md-on-surface);
+    box-shadow: 0 1px 2px rgba(81, 61, 73, 0.04), 0 12px 32px -18px rgba(81, 61, 73, 0.14);
+  }
+
+  .material-card-tonal {
+    background: var(--md-surface-container);
+    border: 1px solid var(--md-outline-variant);
+    color: var(--md-on-surface);
+  }
+
+  /* Papel editorial con micro-grano sutil (60% blanco clínico con calidez táctil Soft Editorial) */
+  .cado-paper-canvas {
+    background-color: #FFFFFF;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.024'/%3E%3C/svg%3E");
+  }
+
+  /* Lienzo blanco transparente que deja respirar DentalBackdropCanvas detrás */
+  .cado-dental-canvas {
+    background-color: transparent;
+  }
+
+  /* Tarjeta blanca translúcida estilo Soft Editorial sobre el lienzo arquitectónico */
+  .cado-card-glass {
+    background: rgba(255, 255, 255, 0.90);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--md-outline-variant);
+    color: var(--md-on-surface);
+    box-shadow: 0 1px 2px rgba(81, 61, 73, 0.04), 0 14px 36px -20px rgba(81, 61, 73, 0.14);
+  }
+
+  /* Numeral editorial monumental estilo Grove */
+  .cado-watermark-num {
+    font-family: 'Romaria Stylish', var(--font-cormorant);
+    font-weight: 500;
+    line-height: 0.85;
+    color: rgba(81, 61, 73, 0.055);
+    user-select: none;
+    pointer-events: none;
+  }
+
+  /* Patrón delicado de dientes pequeños para zonas puntuales (emblemas, mapa anatómico, cabeceras) */
+  .cado-dental-pattern {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96' fill='none'%3E%3Cg stroke='%23A14B92' stroke-opacity='0.085' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 14c-3.2 0-5.2 2.7-5.2 6.1 0 3 1.3 5.3 2.1 7.9.8 2.4 1.3 6.8 3.4 7.7 1.5.7 2.2-1.5 2.8-3.7.3-1 1.1-1 1.4 0 .6 2.2 1.3 4.4 2.8 3.7 2.1-.9 2.6-5.3 3.4-7.7.8-2.6 2.1-4.9 2.1-7.9 0-3.4-2-6.1-5.2-6.1-1.9 0-3.1 1-4.3 1s-2.4-1-4.3-1Z'/%3E%3Cpath d='M70 62c-3.2 0-5.2 2.7-5.2 6.1 0 3 1.3 5.3 2.1 7.9.8 2.4 1.3 6.8 3.4 7.7 1.5.7 2.2-1.5 2.8-3.7.3-1 1.1-1 1.4 0 .6 2.2 1.3 4.4 2.8 3.7 2.1-.9 2.6-5.3 3.4-7.7.8-2.6 2.1-4.9 2.1-7.9 0-3.4-2-6.1-5.2-6.1-1.9 0-3.1 1-4.3 1s-2.4-1-4.3-1Z'/%3E%3Ccircle cx='72' cy='24' r='1.4' fill='%23B3BFBF' fill-opacity='0.35' stroke='none'/%3E%3Ccircle cx='24' cy='72' r='1.4' fill='%23B3BFBF' fill-opacity='0.35' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 96px 96px;
+  }
+
+  /* Banda Morado CADO (20% firma) con degradado sedoso + silueta dental monumental en ::before (cero cuadrícula) */
+  .cado-purple-band {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(135deg, #A14B92 0%, #923F84 55%, #733068 100%);
+  }
+
+  .cado-purple-band::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520' viewBox='0 0 520 520' fill='none'%3E%3Cg stroke='%23FFFFFF' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='260' cy='260' r='224' stroke-opacity='0.11' stroke-width='1.1'/%3E%3Ccircle cx='260' cy='260' r='186' stroke-opacity='0.13' stroke-width='1.1' stroke-dasharray='6 9'/%3E%3Cline x1='260' y1='18' x2='260' y2='62' stroke-opacity='0.12' stroke-width='1'/%3E%3Cline x1='260' y1='458' x2='260' y2='502' stroke-opacity='0.12' stroke-width='1'/%3E%3Cpath d='M196 116c-38 0-62 32-62 73 0 36 15 65 26 96 9 30 15 83 41 95 19 9 28-18 35-46 4-13 13-13 17 0 7 28 16 55 35 46 26-12 32-65 41-95 11-31 26-60 26-96 0-41-24-73-62-73-23 0-38 12-48 12s-25-12-49-12Z' stroke-opacity='0.14' stroke-width='1.6'/%3E%3Cpath d='M202 166c-18 6-29 21-29 41' stroke-opacity='0.11' stroke-width='1.4'/%3E%3C/g%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right -56px center;
+    background-size: 460px 460px;
+  }
+
+  .cado-purple-band > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Banda Morado CADO con textura delicada de dientes pequeños en ::before (sin conflicto con gradiente) */
+  .cado-purple-micro {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(135deg, #A14B92 0%, #923F84 55%, #75316A 100%);
+  }
+
+  .cado-purple-micro::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='104' viewBox='0 0 104 104' fill='none'%3E%3Cg stroke='%23FFFFFF' stroke-opacity='0.10' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 16c-3.4 0-5.6 2.9-5.6 6.5 0 3.2 1.4 5.7 2.3 8.4.8 2.6 1.4 7.3 3.6 8.3 1.7.8 2.4-1.6 3.1-4 .3-1.1 1.1-1.1 1.4 0 .7 2.4 1.4 4.8 3.1 4 2.2-1 2.8-5.7 3.6-8.3.9-2.7 2.3-5.2 2.3-8.4 0-3.6-2.2-6.5-5.6-6.5-2 0-3.3 1.1-4.6 1.1S26 16 24 16Z'/%3E%3Cpath d='M76 68c-3.4 0-5.6 2.9-5.6 6.5 0 3.2 1.4 5.7 2.3 8.4.8 2.6 1.4 7.3 3.6 8.3 1.7.8 2.4-1.6 3.1-4 .3-1.1 1.1-1.1 1.4 0 .7 2.4 1.4 4.8 3.1 4 2.2-1 2.8-5.7 3.6-8.3.9-2.7 2.3-5.2 2.3-8.4 0-3.6-2.2-6.5-5.6-6.5-2 0-3.3 1.1-4.6 1.1S78 68 76 68Z'/%3E%3Ccircle cx='78' cy='26' r='1.5' fill='%23FFFFFF' fill-opacity='0.16' stroke='none'/%3E%3Ccircle cx='26' cy='78' r='1.5' fill='%23FFFFFF' fill-opacity='0.16' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 104px 104px;
+  }
+
+  .cado-purple-micro > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Banda Deep Plum (#513D49, 5% estructura) con textura sutil de dientes pequeños en ::before (sin conflicto con gradiente) */
+  .cado-plum-band {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(155deg, #513D49 0%, #44313D 60%, #392833 100%);
+  }
+
+  .cado-plum-band::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='104' viewBox='0 0 104 104' fill='none'%3E%3Cg stroke='%23FFFFFF' stroke-opacity='0.085' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 16c-3.4 0-5.6 2.9-5.6 6.5 0 3.2 1.4 5.7 2.3 8.4.8 2.6 1.4 7.3 3.6 8.3 1.7.8 2.4-1.6 3.1-4 .3-1.1 1.1-1.1 1.4 0 .7 2.4 1.4 4.8 3.1 4 2.2-1 2.8-5.7 3.6-8.3.9-2.7 2.3-5.2 2.3-8.4 0-3.6-2.2-6.5-5.6-6.5-2 0-3.3 1.1-4.6 1.1S26 16 24 16Z'/%3E%3Cpath d='M76 68c-3.4 0-5.6 2.9-5.6 6.5 0 3.2 1.4 5.7 2.3 8.4.8 2.6 1.4 7.3 3.6 8.3 1.7.8 2.4-1.6 3.1-4 .3-1.1 1.1-1.1 1.4 0 .7 2.4 1.4 4.8 3.1 4 2.2-1 2.8-5.7 3.6-8.3.9-2.7 2.3-5.2 2.3-8.4 0-3.6-2.2-6.5-5.6-6.5-2 0-3.3 1.1-4.6 1.1S78 68 76 68Z'/%3E%3Ccircle cx='78' cy='26' r='1.5' fill='%23FFFFFF' fill-opacity='0.14' stroke='none'/%3E%3Ccircle cx='26' cy='78' r='1.5' fill='%23FFFFFF' fill-opacity='0.14' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 104px 104px;
+  }
+
+  .cado-plum-band > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .cado-card-accent {
+    position: relative;
+  }
+
+  .cado-card-accent::before {
+    content: "";
+    position: absolute;
+    inset-inline: 1.5rem;
+    top: 0;
+    height: 2.5px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #B3BFBF, #A14B92);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .42s var(--ease-out-expo);
+  }
+
+  .cado-card-accent:hover::before,
+  .cado-card-accent:focus-within::before {
+    transform: scaleX(1);
+  }
+
+  .cado-link-sweep {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding-bottom: 2px;
+    color: var(--cado-purple-text);
+    font-weight: 600;
+    border-bottom: 1.5px solid rgba(161, 75, 146, 0.26);
+  }
+
+  .cado-link-sweep::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -1.5px;
+    width: 100%;
+    height: 1.5px;
+    border-radius: 999px;
+    background: var(--cado-purple);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .35s var(--ease-out-expo);
+  }
+
+  .cado-link-sweep:hover::after,
+  .cado-link-sweep:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  .material-button {
+    display: inline-flex;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    border-radius: 999px;
+    padding: .625rem 1.35rem;
+    text-align: center;
+  }
+
+  .btn-cado-primary, .btn-cado-secondary {
+    min-height: 44px;
+    border-radius: 999px;
+    transition: transform .2s var(--ease-out-expo), background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .22s ease;
+  }
+
+  .btn-cado-primary {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--md-primary);
+    color: var(--md-on-primary);
+    box-shadow: 0 8px 22px -10px rgba(161, 75, 146, 0.62);
+  }
+  .btn-cado-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.24) 50%, transparent 78%);
+    transform: translateX(-130%);
+    transition: transform .68s var(--ease-out-expo);
+    pointer-events: none;
+  }
+  .btn-cado-primary:hover::after {
+    transform: translateX(130%);
+  }
+  .btn-cado-primary:hover {
+    background-color: var(--cado-purple-hover);
+    box-shadow: 0 12px 26px -8px rgba(161, 75, 146, 0.56);
+  }
+
+  .btn-cado-secondary {
+    background-color: var(--md-surface);
+    color: var(--md-on-surface);
+    border: 1px solid #C6CFD0;
+  }
+  .btn-cado-secondary:hover {
+    background-color: var(--md-primary-container);
+    border-color: var(--md-primary);
+    color: var(--md-on-primary-container);
+  }
+
+  .btn-cado-primary.material-button, .btn-cado-secondary.material-button { min-height: 48px; }
 }
 
 :focus-visible { outline: 2px solid var(--md-primary); outline-offset: 3px; }
@@ -128,36 +398,14 @@ footer li a { display: inline-block; min-height: 24px; }
   max-width: 100%;
   min-height: 2.75rem;
   border-color: var(--md-outline);
-  border-radius: .5rem;
+  border-radius: .75rem;
 }
 
 #main-content :is(input, textarea)::placeholder { color: var(--md-outline); opacity: 1; }
 #main-content :is(input, textarea)[aria-invalid="true"] { border-color: var(--md-error); }
 
-@media (min-width: 1280px) {
-  html { scroll-padding-top: 8rem; }
-}
-
-.material-card {
-  background: var(--md-surface);
-  border: 1px solid var(--md-outline-variant);
-  color: var(--md-on-surface);
-}
-
-.material-card-tonal {
-  background: var(--md-surface-container);
-  color: var(--md-on-surface);
-}
-
-.material-button {
-  display: inline-flex;
-  min-height: 48px;
-  align-items: center;
-  justify-content: center;
-  gap: .5rem;
-  border-radius: 999px;
-  padding: .625rem 1.25rem;
-  text-align: center;
+@media (min-width: 1024px) {
+  html { scroll-padding-top: 7.5rem; }
 }
 
 .material-field {
@@ -165,7 +413,7 @@ footer li a { display: inline-block; min-height: 24px; }
   width: 100%;
   min-height: 48px;
   border: 1px solid var(--md-outline);
-  border-radius: .5rem;
+  border-radius: .75rem;
   background: var(--md-surface);
   color: var(--md-on-surface);
   padding: .75rem;
@@ -206,20 +454,21 @@ footer li a { display: inline-block; min-height: 24px; }
   min-height: 48px;
   align-items: center;
   gap: .5rem;
-  border: 1px solid var(--md-outline);
-  border-radius: .75rem;
+  border: 1px solid #C6CFD0;
+  border-radius: .9rem;
   background: var(--md-surface);
   color: var(--md-on-surface);
-  padding: .625rem .75rem;
+  padding: .625rem .9rem;
   cursor: pointer;
 }
 
-.material-option:hover { background: var(--md-surface-container); }
+.material-option:hover { background: var(--md-surface-container); border-color: #A14B92; }
 .material-option[aria-pressed="true"],
 .material-option:has(:checked) {
   background: var(--md-primary-container);
   border-color: var(--md-primary);
   color: var(--md-on-primary-container);
+  box-shadow: 0 4px 12px -6px rgba(161, 75, 146, 0.35);
 }
 
 .material-option[aria-pressed="true"] { font-weight: 700; }
@@ -236,7 +485,7 @@ footer li a { display: inline-block; min-height: 24px; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .btn-cado-primary, .btn-cado-secondary { transition: none; }
+  .btn-cado-primary, .btn-cado-secondary, .cado-link-sweep::after { transition: none; }
 }
 
 /* Tipografías del Brand Book */
@@ -252,37 +501,8 @@ footer li a { display: inline-block; min-height: 24px; }
   font-family: var(--font-poppins);
 }
 
-/* Botones y acentos del Brand Book */
-.btn-cado-primary, .btn-cado-secondary {
-  min-height: 44px;
-  border-radius: 999px;
-  transition: background-color .2s ease, color .2s ease, border-color .2s ease;
-}
-
-.btn-cado-primary {
-  background-color: var(--md-primary);
-  color: var(--md-on-primary);
-}
-.btn-cado-primary:hover {
-  background-color: #8C3C7E;
-  box-shadow: 0 4px 12px rgba(161, 75, 146, 0.25);
-}
-
-.btn-cado-secondary {
-  background-color: var(--md-surface);
-  color: var(--md-on-surface);
-  border: 1px solid var(--md-outline);
-}
-.btn-cado-secondary:hover {
-  background-color: var(--md-primary-container);
-  border-color: var(--md-primary);
-  color: var(--md-on-primary-container);
-}
-
-.btn-cado-primary.material-button, .btn-cado-secondary.material-button { min-height: 48px; }
-
 .bg-cado-surface {
-  background-color: #F8FAFA;
+  background-color: #F6F8F8;
 }
 
 .border-cado-silver {
@@ -307,27 +527,35 @@ footer li a { display: inline-block; min-height: 24px; }
 
 .cado-modal::backdrop { background: transparent; }
 
-.article-body { color: #493F47; line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap; }
-.article-body > * + * { margin-top: 1em; }
+.article-body { color: #493F47; line-height: 1.85; overflow-wrap: anywhere; white-space: pre-wrap; }
+.article-body > * + * { margin-top: 1.1em; }
 .article-body h2, .article-body h3 { color: #513D49; font-family: var(--font-cormorant); font-weight: 600; line-height: 1.25; }
-.article-body h2 { font-size: 1.9rem; } .article-body h3 { font-size: 1.5rem; }
+.article-body h2 { font-size: 1.95rem; } .article-body h3 { font-size: 1.5rem; }
 .article-body ul { list-style: disc; padding-left: 1.6em; } .article-body ol { list-style: decimal; padding-left: 1.6em; }
-.article-body li + li { margin-top: .4em; }
-.article-body blockquote { border-left: 3px solid #A14B92; padding-left: 1em; font-style: italic; }
+.article-body li + li { margin-top: .45em; }
+.article-body blockquote { border-left: 3px solid #A14B92; background: #F8EFF6; border-radius: 0 .75rem .75rem 0; padding: .85em 1.1em; font-style: italic; }
 .article-body a { color: #8A3D7D; text-decoration: underline; }
 
 /* Keep the hero immediate; off-screen editorial sections need no layout or
    decorative fonts until the reader approaches them. Accessibility is retained. */
-.home-page > section:not(:first-child) { content-visibility: auto; contain-intrinsic-size: auto 800px; }
+.home-page > section:not(:first-child) { content-visibility: auto; contain-intrinsic-size: auto 760px; }
 footer .font-script { content-visibility: auto; contain-intrinsic-size: auto 28px; }
 @font-face { font-family: 'CADO Home Title'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/cormorant-home-title.woff2') format('woff2'); }
 .home-page .font-title { font-family: 'CADO Home Title', var(--font-cormorant); }
 
-/* Motion is progressive enhancement. The hero's title and main image stay
-   immediate; only offscreen elements are prepared by ScrollReveal. */
+/* Motion is progressive enhancement (A + C: Editorial Expo + Soft Organic Spring).
+   The hero's title and main image stay immediate for LCP; offscreen elements animate via ScrollReveal. */
 @keyframes cado-reveal-in {
-  from { opacity: 0; translate: 0 16px; }
+  from { opacity: 0; translate: 0 20px; }
   to { opacity: 1; translate: 0 0; }
+}
+@keyframes cado-reveal-blur {
+  from { opacity: 0; filter: blur(6px); scale: 1.02; }
+  to { opacity: 1; filter: blur(0); scale: 1; }
+}
+@keyframes cado-reveal-scale {
+  from { opacity: 0; translate: 0 14px; scale: .97; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
 }
 @keyframes cado-panel-in {
   from { opacity: .35; translate: 0 10px; }
@@ -337,36 +565,84 @@ footer .font-script { content-visibility: auto; contain-intrinsic-size: auto 28p
   from { opacity: .4; scale: .85; }
   to { opacity: 1; scale: 1; }
 }
+@keyframes cado-breathe-aura {
+  0%, 100% { transform: scale(1) translate3d(0, 0, 0); opacity: .55; }
+  50% { transform: scale(1.1) translate3d(8px, -6px, 0); opacity: .82; }
+}
+@keyframes cado-float-slow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes cado-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes cado-orbit-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.cado-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: cado-marquee 38s linear infinite;
+}
+.cado-marquee-wrap:hover .cado-marquee-track {
+  animation-play-state: paused;
+}
+.cado-orbit-slow {
+  animation: cado-orbit-slow 28s linear infinite;
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-reveal][data-reveal-state="pending"] { opacity: 0; translate: 0 16px; }
+  [data-reveal][data-reveal-state="pending"] { opacity: 0; translate: 0 20px; }
+  [data-reveal="blur"][data-reveal-state="pending"] { opacity: 0; translate: 0 0; filter: blur(6px); scale: 1.02; }
+  [data-reveal="scale"][data-reveal-state="pending"] { opacity: 0; translate: 0 14px; scale: .97; }
+
   [data-reveal][data-reveal-state="visible"] {
-    animation: cado-reveal-in .6s cubic-bezier(.2, .7, .2, 1) backwards;
+    animation: cado-reveal-in .72s var(--ease-out-expo) backwards;
     animation-delay: var(--cado-stagger, 0ms);
   }
-  [data-reveal]:nth-child(2) { --cado-stagger: 65ms; }
-  [data-reveal]:nth-child(3) { --cado-stagger: 130ms; }
-  [data-reveal]:nth-child(4) { --cado-stagger: 195ms; }
-  .cado-flow-enter { animation: cado-panel-in .28s cubic-bezier(.2, .7, .2, 1); }
-  .cado-success-icon { animation: cado-confirm-in .42s cubic-bezier(.2, .7, .2, 1); }
-  .cado-hero-note { animation: cado-panel-in .65s cubic-bezier(.2, .7, .2, 1) .12s backwards; }
-  .cado-modal[open] > div > :first-child { animation: cado-panel-in .24s ease-out; }
-
-  .cado-hover-card { transition: transform .22s ease, border-color .22s ease; }
-  .cado-hover-card img { transition: transform .5s cubic-bezier(.2, .7, .2, 1); }
-  .cado-hover-card a > svg:last-child { transition: transform .22s ease; }
-  .btn-cado-primary, .btn-cado-secondary {
-    transition: transform .18s ease, background-color .2s ease, color .2s ease, border-color .2s ease;
+  [data-reveal="blur"][data-reveal-state="visible"] {
+    animation: cado-reveal-blur .85s var(--ease-out-expo) backwards;
+    animation-delay: var(--cado-stagger, 0ms);
   }
+  [data-reveal="scale"][data-reveal-state="visible"] {
+    animation: cado-reveal-scale .68s var(--ease-spring-soft) backwards;
+    animation-delay: var(--cado-stagger, 0ms);
+  }
+
+  [data-reveal]:nth-child(2) { --cado-stagger: 70ms; }
+  [data-reveal]:nth-child(3) { --cado-stagger: 140ms; }
+  [data-reveal]:nth-child(4) { --cado-stagger: 210ms; }
+  [data-reveal]:nth-child(5) { --cado-stagger: 280ms; }
+  [data-reveal]:nth-child(6) { --cado-stagger: 350ms; }
+
+  .cado-flow-enter { animation: cado-panel-in .32s var(--ease-spring-soft); }
+  .cado-success-icon { animation: cado-confirm-in .46s var(--ease-spring-soft); }
+  .cado-hero-note { animation: cado-panel-in .7s var(--ease-out-expo) .12s backwards; }
+  .cado-modal[open] > div > :first-child { animation: cado-panel-in .26s var(--ease-out-expo); }
+  .cado-aura { animation: cado-breathe-aura 8s ease-in-out infinite; }
+  .cado-float-slow { animation: cado-float-slow 6.5s ease-in-out infinite; }
+
+  .cado-hover-card {
+    transition: transform .28s var(--ease-out-expo), border-color .24s ease, box-shadow .28s var(--ease-out-expo);
+  }
+  .cado-hover-card img { transition: transform .65s var(--ease-out-expo); }
+  .cado-hover-card a > svg:last-child { transition: transform .24s var(--ease-out-expo); }
   .material-option, .cado-calendar-choice {
-    transition: transform .18s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
+    transition: transform .2s var(--ease-spring-soft), background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease;
   }
   .material-option:has(:checked), .cado-calendar-choice[aria-pressed="true"] { transform: translateY(-1px); }
 
   @media (hover: hover) and (pointer: fine) {
-    .cado-hover-card:hover, .cado-hover-card:focus-within { transform: translateY(-4px); }
-    .cado-hover-card:hover img { transform: scale(1.035); }
-    .cado-hover-card a:hover > svg:last-child { transform: translateX(3px); }
+    .cado-hover-card:hover, .cado-hover-card:focus-within {
+      transform: translateY(-4px);
+      border-color: rgba(161, 75, 146, 0.42);
+      box-shadow: 0 18px 40px -22px rgba(81, 61, 73, 0.22);
+    }
+    .cado-hover-card:hover img { transform: scale(1.04); }
+    .cado-hover-card a:hover > svg:last-child { transform: translateX(4px); }
     :is(.btn-cado-primary, .btn-cado-secondary):not(:disabled):hover { transform: translateY(-2px); }
     .material-option:hover, .cado-calendar-choice:not(:disabled):hover { transform: translateY(-2px); }
   }
@@ -374,5 +650,6 @@ footer .font-script { content-visibility: auto; contain-intrinsic-size: auto 28p
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .material-option, .cado-calendar-choice { transition: none; }
+  .material-option, .cado-calendar-choice, .cado-hover-card, .cado-card-accent::before, .btn-cado-primary::after { transition: none; }
+  .cado-aura, .cado-float-slow, .cado-marquee-track, .cado-orbit-slow { animation: none; }
 }
