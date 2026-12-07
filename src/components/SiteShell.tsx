@@ -4,6 +4,8 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Navbar } from './Navbar';
 import { Breadcrumbs } from './Breadcrumbs';
+import { FloatingCareDock } from './FloatingCareDock';
+import { DentalBackdropCanvas } from './DentalBackdropCanvas';
 import { publicPageLabels } from '@/lib/public-pages';
 
 export function SiteShell({ children, footer, siteUrl }: { children: ReactNode; footer: ReactNode; siteUrl: string }) {
@@ -17,11 +19,17 @@ export function SiteShell({ children, footer, siteUrl }: { children: ReactNode; 
   const parents = path.startsWith('/equipo/') ? [{ href: '/equipo', label: publicPageLabels['/equipo'] }] : [];
 
   return <>
+    <DentalBackdropCanvas />
     <Navbar />
-    <main id="main-content" tabIndex={-1} className="flex-1">
-      {current && <Breadcrumbs items={[...parents, current]} siteUrl={siteUrl} className="mx-auto max-w-7xl px-6 pt-4 sm:px-8" />}
+    <main id="main-content" tabIndex={-1} className="relative z-10 flex-1 bg-transparent">
+      {current && (
+        <div className="border-b border-[#E2E7E7]/80 bg-[#F6F8F8]/90 backdrop-blur-sm">
+          <Breadcrumbs items={[...parents, current]} siteUrl={siteUrl} className="mx-auto max-w-7xl px-6 py-3 sm:px-8" />
+        </div>
+      )}
       {children}
     </main>
     {footer}
+    <FloatingCareDock />
   </>;
 }

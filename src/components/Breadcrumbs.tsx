@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
 import { serializeStructuredData } from '@/lib/site';
 
 type Crumb = { href: string; label: string };
@@ -22,13 +23,13 @@ export function Breadcrumbs({ items, siteUrl, className }: {
   return (
     <nav aria-label="Ruta de navegación" className={className}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(schema) }} />
-      <ol className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-[#513D49]">
+      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[#5C4E57]">
         {trail.map(({ href, label }, index) => (
-          <li key={href} className="flex min-w-0 items-baseline gap-2">
-            {index > 0 && <span aria-hidden="true">›</span>}
+          <li key={href} className="flex min-w-0 items-center gap-1.5">
+            {index > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#B3BFBF]" aria-hidden="true" />}
             {index === trail.length - 1
-              ? <span aria-current="page" className="font-semibold">{label}</span>
-              : <Link href={href} className="text-[#8A3D7D] underline underline-offset-4">{label}</Link>}
+              ? <span aria-current="page" className="font-semibold text-[#513D49]">{label}</span>
+              : <Link href={href} className="font-medium text-[#8A3D7D] underline-offset-4 hover:underline">{label}</Link>}
           </li>
         ))}
       </ol>

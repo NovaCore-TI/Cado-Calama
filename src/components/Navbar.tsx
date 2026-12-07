@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Menu, X, MapPin } from 'lucide-react';
-import { CLINIC, TES_URL, whatsappUrl } from '@/lib/clinic';
+import { ChevronDown, Menu, X, MapPin, HeartHandshake } from 'lucide-react';
+import { CLINIC, JAVIER_PROFILE, TES_URL, whatsappUrl } from '@/lib/clinic';
 import { WhatsAppIcon } from '@/components/WhatsAppIcon';
+import { ScrollProgressBar } from '@/components/ScrollProgressBar';
 
-const links = [
+const primaryLinks = [
   { label: 'Inicio', path: '/' },
   { label: 'Urgencias', path: '/urgencias' },
   { label: 'Equipo', path: '/equipo' },
@@ -18,40 +19,275 @@ const links = [
   { label: 'Contacto', path: '/contacto' },
 ];
 
-const mobileSpecialtyLinks = [
-  { label: 'Endodoncia', path: '/endodoncia-calama' },
-  { label: 'Dolor orofacial', path: '/dolor-orofacial' },
-  { label: 'TTM y bruxismo', path: '/trastornos-ttm-bruxismo' },
+const specialtyLinks = [
+  {
+    label: 'Dolor orofacial',
+    detail: 'Evaluación integral dental, muscular y articular',
+    path: '/dolor-orofacial',
+  },
+  {
+    label: 'Endodoncia',
+    detail: 'Tratamiento de conducto y preservación dental',
+    path: '/endodoncia-calama',
+  },
+  {
+    label: 'TTM y bruxismo',
+    detail: 'Mandíbula, articulación ATM y tensión muscular',
+    path: '/trastornos-ttm-bruxismo',
+  },
+  {
+    label: 'Pacientes con miedo',
+    detail: 'Método sin juicios, TES y SAV · Dr. Javier Beiza',
+    path: JAVIER_PROFILE,
+  },
 ];
 
 export const Navbar = () => {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [specialtiesOpen, setSpecialtiesOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const isSpecialtyActive = specialtyLinks.some((item) => pathname === item.path);
+
   useEffect(() => {
-    if (!open) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
+    setOpen(false);
+    setSpecialtiesOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open && !specialtiesOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      setOpen(false);
-      menuButton.current?.focus();
+      if (specialtiesOpen) setSpecialtiesOpen(false);
+      if (open) {
+        setOpen(false);
+        menuButton.current?.focus();
+      }
     };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [open]);
-  return <header className="relative z-40 xl:sticky xl:top-0 border-b border-white/80 bg-white/95 shadow-sm backdrop-blur-xl">
-    <div className="bg-[#513D49] px-4 py-2 text-white sm:px-8">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-2 text-[11px]">
-        <a href={CLINIC.directionsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center gap-1.5 hover:underline focus-visible:outline-white"><MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Vivar #1580, Of. 203 · Calama</span><span className="sr-only"> (Google Maps, abre otra pestaña)</span></a>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">{CLINIC.phones.map(phone => <a key={phone.number} href={whatsappUrl(undefined, phone.number)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${phone.name}, ${phone.display} (abre otra pestaña)`} className="inline-flex min-h-6 items-center gap-1.5 hover:underline focus-visible:outline-white"><WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-emerald-300" /><span>{phone.name} · {phone.display}</span></a>)}</div>
+    const onPointerDown = (event: MouseEvent) => {
+      if (specialtiesOpen && dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setSpecialtiesOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [open, specialtiesOpen]);
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-[#E2E7E7]/90 bg-white/95 shadow-[0_6px_24px_-18px_rgba(81,61,73,0.28)] backdrop-blur-xl">
+      {/* Barra superior Deep Plum (5% estructura de marca) */}
+      <div className="bg-[#513D49] px-4 py-2 text-white sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-1.5 text-[11px] font-medium">
+          <a
+            href={CLINIC.directionsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-6 items-center gap-1.5 text-white/95 hover:text-white hover:underline focus-visible:outline-white"
+          >
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#F8EFF6]" aria-hidden="true" />
+            <span>Vivar #1580, Of. 203 · Calama</span>
+            <span className="sr-only"> (Google Maps, abre otra pestaña)</span>
+          </a>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {CLINIC.phones.map((phone, index) => (
+              <a
+                key={phone.number}
+                href={whatsappUrl(
+                  `Hola ${phone.name}, vi su contacto en la web de CADO Calama y me gustaría hacer una consulta para coordinar una evaluación.`,
+                  phone.number,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`WhatsApp de ${phone.name}, ${phone.display} (abre otra pestaña)`}
+                className={`${index > 0 ? 'hidden sm:inline-flex' : 'inline-flex'} min-h-6 items-center gap-1.5 text-white/95 hover:text-white hover:underline focus-visible:outline-white`}
+              >
+                <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                <span>
+                  {phone.name} · {phone.display}
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
       </div>
-    </div>
-    <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-8">
-      <Link href="/" aria-label="CADO · Inicio" className="shrink-0 rounded-xl"><Image src="/brand/image2.png" alt="CADO Centro Avanzado de Dolor Orofacial Calama" width={220} height={74} priority className="h-10 w-auto object-contain sm:h-16" /></Link>
-      <nav aria-label="Navegación principal" className="hidden items-center gap-4 text-xs font-medium text-[#513D49] xl:flex">
-        {links.map(item => <Link key={item.path} href={item.path} aria-current={pathname === item.path ? 'page' : undefined} className={`hover:text-[#8A3D7D] ${pathname === item.path ? 'font-bold text-[#8A3D7D]' : ''}`}>{item.label}</Link>)}
-      </nav>
-      <div className="flex items-center gap-2"><Link href={TES_URL} onClick={() => setOpen(false)} className="btn-cado-primary rounded-xl px-3 py-3 text-center text-xs font-bold shadow-sm sm:px-5">¿Temor al dentista?</Link><button ref={menuButton} type="button" onClick={() => setOpen(!open)} className="rounded-xl p-2 text-[#513D49] hover:bg-[#F6F8F8] xl:hidden" aria-label={open ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={open} aria-controls={open ? 'mobile-navigation' : undefined}>{open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}</button></div>
-    </div>
-    {open && <nav id="mobile-navigation" aria-label="Navegación móvil" className="max-h-[65dvh] overflow-y-auto border-t border-[#E2E7E7] bg-white px-5 py-4 xl:hidden"><div className="grid gap-1">{links.map(item => <Link key={item.path} href={item.path} onClick={() => setOpen(false)} aria-current={pathname === item.path ? 'page' : undefined} className="rounded-xl px-4 py-3 text-sm font-medium text-[#513D49] hover:bg-[#F8EFF6]">{item.label}</Link>)}<div className="mt-2 border-t border-[#E2E7E7] pt-2"><p className="px-4 py-1 text-[11px] font-bold uppercase tracking-wider text-[#766C75]">Especialidades</p>{mobileSpecialtyLinks.map(item => <Link key={item.path} href={item.path} onClick={() => setOpen(false)} aria-current={pathname === item.path ? 'page' : undefined} className="block rounded-xl px-4 py-2.5 text-sm font-medium text-[#513D49] hover:bg-[#F8EFF6]">{item.label}</Link>)}</div></div></nav>}
-  </header>;
+
+      {/* Barra principal */}
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-8 sm:py-3">
+        <Link href="/" aria-label="CADO · Inicio" className="shrink-0 rounded-xl transition-opacity hover:opacity-90">
+          <Image
+            src="/brand/image2.png"
+            alt="CADO Centro Avanzado de Dolor Orofacial Calama"
+            width={220}
+            height={74}
+            priority
+            className="h-10 w-auto object-contain sm:h-12 md:h-14"
+          />
+        </Link>
+
+        <nav aria-label="Navegación principal" className="hidden items-center gap-0.5 text-xs font-medium text-[#513D49] lg:flex xl:gap-1">
+          <Link
+            href="/"
+            aria-current={pathname === '/' ? 'page' : undefined}
+            className={`whitespace-nowrap rounded-full px-2.5 py-2 transition-colors xl:px-3 ${
+              pathname === '/'
+                ? 'bg-[#F8EFF6] font-bold text-[#8A3D7D]'
+                : 'hover:bg-[#F6F8F8] hover:text-[#8A3D7D]'
+            }`}
+          >
+            Inicio
+          </Link>
+
+          {/* Dropdown accesible de Especialidades */}
+          <div ref={dropdownRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setSpecialtiesOpen((prev) => !prev)}
+              aria-expanded={specialtiesOpen}
+              aria-controls="desktop-specialties-menu"
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-2 transition-colors xl:px-3 ${
+                isSpecialtyActive || specialtiesOpen
+                  ? 'bg-[#F8EFF6] font-bold text-[#8A3D7D]'
+                  : 'hover:bg-[#F6F8F8] hover:text-[#8A3D7D]'
+              }`}
+            >
+              <span>Especialidades</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-200 ${specialtiesOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {specialtiesOpen && (
+              <div
+                id="desktop-specialties-menu"
+                className="cado-flow-enter absolute left-0 top-full mt-2 w-80 rounded-3xl border border-[#E2E7E7] bg-white p-2.5 shadow-[0_20px_50px_-20px_rgba(81,61,73,0.3)]"
+              >
+                <p className="px-3.5 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#8A3D7D]">
+                  Áreas clínicas CADO
+                </p>
+                <div className="space-y-1">
+                  {specialtyLinks.map((item) => {
+                    const active = pathname === item.path;
+                    return (
+                      <Link
+                        key={item.path}
+                        href={item.path}
+                        onClick={() => setSpecialtiesOpen(false)}
+                        aria-current={active ? 'page' : undefined}
+                        className={`block rounded-2xl px-3.5 py-2.5 transition-colors ${
+                          active
+                            ? 'bg-[#F8EFF6] text-[#8A3D7D]'
+                            : 'hover:bg-[#F6F8F8] text-[#513D49]'
+                        }`}
+                      >
+                        <span className="block text-xs font-bold">{item.label}</span>
+                        <span className="mt-0.5 block text-[11px] leading-snug text-[#5C4E57]">{item.detail}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {primaryLinks.slice(1).map((item) => {
+            const active = pathname === item.path || (item.path !== '/' && pathname.startsWith(item.path + '/'));
+            return (
+              <Link
+                key={item.path}
+                href={item.path}
+                aria-current={pathname === item.path ? 'page' : undefined}
+                className={`whitespace-nowrap rounded-full px-2.5 py-2 transition-colors xl:px-3 ${
+                  active
+                    ? 'bg-[#F8EFF6] font-bold text-[#8A3D7D]'
+                    : 'hover:bg-[#F6F8F8] hover:text-[#8A3D7D]'
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="flex items-center gap-2">
+          <Link
+            href={TES_URL}
+            onClick={() => setOpen(false)}
+            className="btn-cado-primary inline-flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-center text-xs font-semibold sm:px-5"
+          >
+            <HeartHandshake className="hidden h-3.5 w-3.5 sm:inline" aria-hidden="true" />
+            <span>¿Temor al dentista?</span>
+          </Link>
+          <button
+            ref={menuButton}
+            type="button"
+            onClick={() => setOpen((prev) => !prev)}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#E2E7E7] text-[#513D49] transition hover:border-[#A14B92] hover:bg-[#F8EFF6] lg:hidden"
+            aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={open}
+            aria-controls={open ? 'mobile-navigation' : undefined}
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Navegación móvil */}
+      {open && (
+        <nav
+          id="mobile-navigation"
+          aria-label="Navegación móvil"
+          className="cado-flow-enter max-h-[72dvh] overflow-y-auto border-t border-[#E2E7E7] bg-white px-5 py-4 lg:hidden"
+        >
+          <div className="grid gap-1">
+            {primaryLinks.map((item) => {
+              const active = pathname === item.path;
+              return (
+                <Link
+                  key={item.path}
+                  href={item.path}
+                  onClick={() => setOpen(false)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`rounded-2xl px-4 py-3 text-sm font-medium transition-colors ${
+                    active ? 'bg-[#F8EFF6] font-bold text-[#8A3D7D]' : 'text-[#513D49] hover:bg-[#F6F8F8]'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+            <div className="mt-2 border-t border-[#E2E7E7] pt-3">
+              <p className="px-4 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#8A3D7D]">
+                Especialidades clínicas
+              </p>
+              <div className="mt-1 grid gap-1">
+                {specialtyLinks.map((item) => (
+                  <Link
+                    key={item.path}
+                    href={item.path}
+                    onClick={() => setOpen(false)}
+                    aria-current={pathname === item.path ? 'page' : undefined}
+                    className={`block rounded-2xl px-4 py-2.5 text-sm transition-colors ${
+                      pathname === item.path
+                        ? 'bg-[#F8EFF6] font-bold text-[#8A3D7D]'
+                        : 'font-medium text-[#513D49] hover:bg-[#F6F8F8]'
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        </nav>
+      )}
+      <ScrollProgressBar />
+    </header>
+  );
 };
