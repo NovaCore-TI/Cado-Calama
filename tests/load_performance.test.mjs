@@ -95,3 +95,75 @@ test('El formulario de acceso entra al panel sin esperar la carga de las citas',
   assert.equal(fixture.render().appointments[0].id, 'c1');
   assert.equal(fixture.render().appointmentsLoading, false);
 });
+
+test('deferIdle pospone la suscripción realtime hasta tiempo ocioso y se cancela si el componente se desmonta antes', () => {
+  let subscribed = 0;
+  let idleCallback = null;
+  let cancelledId = null;
+  let cleanup;
+  const { useLiveUpdates } = loadTs('src/hooks/useLiveUpdates.ts', {
+    react: { useRef: (initial) => ({ current: initial }), useState: (initial) => [initial, () => {}], useEffect: (fn) => { cleanup = fn(); } },
+    '@/lib/live-updates': { liveBroker: { subscribe() { subscribed++; return () => {}; } } },
+  }, {}, {
+    document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
+    window: {
+      addEventListener() {}, removeEventListener() {},
+      requestIdleCallback(cb) { idleCallback = cb; return 42; },
+      cancelIdleCallback(id) { cancelledId = id; },
+    },
+    setTimeout() { return 1; }, clearTimeout() {}, setInterval() { return 0; }, clearInterval() {},
+  });
+  useLiveUpdates({ resources: ['testimonials'], skipInitialConnect: true, deferIdle: true }, () => {});
+  assert.equal(subscribed, 0, 'no descarga ni conecta realtime durante la carga inicial');
+  cleanup();
+  assert.equal(cancelledId, 42, 'cancela el idle callback si se desmonta antes');
+
+  idleCallback = null;
+  useLiveUpdates({ resources: ['testimonials'], skipInitialConnect: true, deferIdle: true }, () => {});
+  assert.equal(subscribed, 0);
+  idleCallback();
+  assert.equal(subscribed, 1, 'se suscribe cuando el navegador queda libre');
+});
+
+test('toggleSlotAvailability con skipRefresh actualiza en memoria sin repetir GET /api/bloques por cada bloque del lote', async () => {
+  const fixture = provider();
+  const requests = [];
+  const baseFetch = async (url, init = {}) => {
+    requests.push(`${init.method || 'GET'} ${url}`);
+    if (url === '/api/auth/login') return Response.json({ ok: true, doctor: { id: 'd1', nombre: 'Fixture' }, session: {} });
+    if (url === '/api/auth/session') return Response.json({ ok: true, doctor: { id: 'd1', nombre: 'Fixture' } });
+    if (url.startsWith('/api/blog')) return Response.json({ ok: true, data: [] });
+    if (url.startsWith('/api/bloques')) return Response.json({ ok: true, slots: [], blockedDates: [] });
+    if (url === '/api/orientaciones') return Response.json({ ok: true, data: [] });
+    throw Error('Unexpected ' + url);
+  };
+  const values = []; let cursor = 0;
+  const react = {
+    createContext: () => ({ Provider: 'fixture-provider' }),
+    useState(initial) { const key = cursor++; if (!(key in values)) values[key] = typeof initial === 'function' ? initial() : initial; return [values[key], (next) => { values[key] = typeof next === 'function' ? next(values[key]) : next; }]; },
+    useRef(initial) { const key = cursor++; return values[key] ??= { current: initial }; },
+    useCallback: (fn) => fn, useMemo: (fn) => fn(), useEffect() {},
+  };
+  const liveConfigs = [];
+  const { CadoProvider } = loadTs('src/context/CadoContext.tsx', {
+    react,
+    '@/hooks/useLiveUpdates': { useLiveUpdates: (options) => { liveConfigs.push(options); return true; } },
+    '@/lib/supabase': { supabase: { auth: { setSession: async () => ({ error: null }), signOut: async () => {} } } },
+  }, {}, { fetch: baseFetch, performance: { now: () => 0 } });
+  const render = (pathname) => { cursor = 0; liveConfigs.length = 0; return CadoProvider({ children: null, pathname }).props.value; };
+
+  // En /agendar el canal público solo observa disponibilidad y evita duplicar el fetch inicial.
+  render('/agendar');
+  assert.deepEqual([...liveConfigs[0].resources], ['availability']);
+  assert.equal(liveConfigs[0].skipInitialConnect, true);
+
+  // En lote con skipRefresh solo hace POST por bloque y actualiza availableSlots al instante.
+  const ctx = render('/admin');
+  await ctx.loginDoctor('d@example.invalid', 'fixture');
+  requests.length = 0;
+  assert.equal(await render('/admin').toggleSlotAvailability('2099-01-01|19:00', { skipRefresh: true }), true);
+  assert.equal(await render('/admin').toggleSlotAvailability('2099-01-01|19:15', { skipRefresh: true }), true);
+  assert.deepEqual(requests, ['POST /api/bloques', 'POST /api/bloques']);
+  assert.deepEqual([...render('/admin').availableSlots], ['2099-01-01|19:00', '2099-01-01|19:15']);
+  assert.ok(fixture);
+});
