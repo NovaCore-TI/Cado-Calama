@@ -11,6 +11,7 @@ import {
   Search,
   Clock,
   ArrowRight,
+  X,
 } from 'lucide-react';
 
 const publicationDateFormat = new Intl.DateTimeFormat('es-CL', {
@@ -29,7 +30,7 @@ function PublicationTime({ value }: { value: string }) {
   if (Number.isNaN(publishedAt.getTime())) return null;
 
   return (
-    <time dateTime={publishedAt.toISOString()} className="text-[11px] tabular-nums text-gray-600">
+    <time dateTime={publishedAt.toISOString()} className="text-[11px] tabular-nums text-[#5C4E57]">
       {publicationDateFormat.format(publishedAt)}
     </time>
   );
@@ -58,7 +59,7 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
       if (!signal?.aborted && request === sequence.current) setError('No se pudieron actualizar los artículos. Volveremos a intentarlo automáticamente.');
     }
   }, []);
-  useLiveUpdates({ resources: ['blog'], skipInitialConnect: true }, () => load());
+  useLiveUpdates({ resources: ['blog'], skipInitialConnect: true, deferIdle: true }, () => load());
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
   const [searchQuery, setSearchQuery] = useState('');
   const categories = ['Todos', 'Miedo Dental', 'Cuidados', 'Bruxismo', 'Urgencias'];
@@ -75,128 +76,153 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
   }, [blogPosts, selectedCategory, searchQuery]);
 
   return (
-    <div className="bg-white text-gray-800 space-y-10 sm:space-y-14 pb-24 max-w-5xl mx-auto px-6 pt-10 sm:pt-14">
+    <div className="cado-dental-canvas text-[#513D49]">
+      {/* 1. CABECERA UNIFICADA A+C */}
+      <section className="relative overflow-hidden border-b border-[#E2E7E7] bg-[#F6F8F8]/62 px-6 py-14 sm:px-8 sm:py-20">
+        <div
+          className="cado-aura pointer-events-none absolute -right-24 -top-20 h-80 w-80 rounded-full bg-[#A14B92]/10 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative mx-auto flex max-w-6xl flex-col justify-between gap-8 md:flex-row md:items-end">
+          <div className="max-w-2xl space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
+              <BookOpen className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
+              <span>Educación sin Miedos</span>
+            </div>
 
-      {/* 1. HEADER */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#E2E7E7] pb-6">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F6F8F8] border border-[#B3BFBF] text-xs font-semibold text-[#513D49]">
-            <BookOpen className="w-3.5 h-3.5 text-[#A14B92]" />
-            <span>Educación sin Miedos</span>
-          </div>
+            <div className="space-y-1">
+              <span className="font-script block text-2xl text-[#A14B92] sm:text-3xl">Artículos y Consejos</span>
+              <h1 className="font-title text-4xl font-semibold leading-tight text-[#513D49] sm:text-5xl lg:text-6xl">
+                Blog de Salud Oral en Calama
+              </h1>
+            </div>
 
-          <div className="space-y-1">
-            <span className="font-script text-2xl text-[#A14B92] block">Artículos y Consejos</span>
-            <h1 className="font-title font-bold text-3xl sm:text-4xl text-[#513D49]">
-              Blog de Salud Oral en Calama
-            </h1>
-          </div>
-
-          <p className="text-xs sm:text-sm text-gray-600 max-w-xl font-sans">
-            {blogPosts.some(post => post.published)
-              ? 'Artículos educativos revisados por el equipo clínico de CADO sobre dolor orofacial, miedo dental, bruxismo y cuidados postoperatorios.'
-              : 'Este espacio reúne contenido educativo sobre salud oral. Las publicaciones se mostrarán cuando el equipo clínico revise y apruebe sus textos.'}
-          </p>
-        </div>
-
-        {/* BUSCADOR DE ARTÍCULOS */}
-        <div className="relative w-full md:w-72 font-sans">
-          <Search className="w-4 h-4 text-gray-600 absolute left-3.5 top-3" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Buscar artículos"
-            placeholder="Buscar artículos..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#B3BFBF] text-xs text-[#513D49] focus:outline-none focus:ring-2 focus:ring-[#A14B92]/30 bg-white"
-          />
-        </div>
-      </div>
-
-      {/* 2. CATEGORÍAS */}
-      <div className="flex flex-wrap gap-2 text-xs font-sans">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            aria-pressed={selectedCategory === cat}
-            onClick={() => setSelectedCategory(cat)}
-            className="material-option font-semibold"
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      <p role="status" className={error ? 'text-sm text-[#665D66]' : 'sr-only'}>{error || `${filteredPosts.length} artículos encontrados.`}</p>
-      {/* 3. GRID DE ARTÍCULOS */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {filteredPosts.length === 0 ? (
-          <div className="material-card-tonal col-span-full space-y-2 rounded-3xl p-6 text-center sm:p-12">
-            <p className="text-sm text-gray-600 font-medium font-sans">
-              {blogPosts.some(post => post.published) ? 'No se encontraron artículos en esta categoría o búsqueda.' : 'Los artículos educativos estarán disponibles después de su revisión profesional.'}
+            <p className="text-sm leading-7 text-[#5C4E57] sm:text-base">
+              {blogPosts.some(post => post.published)
+                ? 'Artículos educativos revisados por el equipo clínico de CADO sobre dolor orofacial, miedo dental, bruxismo y cuidados postoperatorios.'
+                : 'Este espacio reúne contenido educativo sobre salud oral. Las publicaciones se mostrarán cuando el equipo clínico revise y apruebe sus textos.'}
             </p>
-            <button
-              type="button"
-              onClick={() => { setSelectedCategory('Todos'); setSearchQuery(''); }}
-              className="text-xs text-[#A14B92] font-bold hover:underline font-sans"
-            >
-              Restablecer filtros
-            </button>
           </div>
-        ) : (
-          filteredPosts.map((post) => (
-            <article
-              key={post.id}
-              className="material-card flex min-w-0 flex-col justify-between overflow-hidden rounded-3xl"
+
+          {/* BUSCADOR DE ARTÍCULOS */}
+          <div className="relative w-full font-sans md:w-80">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#766C75]" aria-hidden="true" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Buscar artículos"
+              placeholder="Buscar artículos..."
+              className="w-full rounded-full border border-[#C6CFD0] bg-white py-3 pl-10 pr-10 text-xs text-[#513D49] shadow-sm focus:border-[#A14B92] focus:outline-none sm:text-sm"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[#766C75] hover:bg-[#F6F8F8]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-6xl space-y-10 px-6 py-12 pb-24 sm:px-8 sm:py-16">
+        {/* 2. CATEGORÍAS */}
+        <div className="flex flex-wrap gap-2 text-xs font-sans">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              aria-pressed={selectedCategory === cat}
+              onClick={() => setSelectedCategory(cat)}
+              className="material-option rounded-full px-4 font-semibold"
             >
-              {post.coverImage && (
-                <img
-                  src={post.coverImage}
-                  alt={post.coverAlt || post.title}
-                  width={640}
-                  height={360}
-                  loading="lazy"
-                  className="aspect-[16/9] w-full border-b border-[#E2E7E7] object-cover"
-                />
-              )}
-              <div className="flex flex-1 flex-col justify-between space-y-4 p-6">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-[11px] font-sans">
-                  <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-[#A14B92] font-bold uppercase tracking-wider border border-purple-200">
-                    {post.category}
-                  </span>
-                  <span className="text-gray-600 flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    <span>{post.readTime}</span>
-                  </span>
-                </div>
+              {cat}
+            </button>
+          ))}
+        </div>
 
-                <h2 className="font-title font-bold text-lg text-[#513D49] leading-snug">
-                  {post.title}
-                </h2>
+        <p role="status" className={error ? 'text-sm text-[#5C4E57]' : 'sr-only'}>
+          {error || `${filteredPosts.length} artículos encontrados.`}
+        </p>
 
-                <p className="text-xs text-gray-600 leading-relaxed line-clamp-3 font-sans">
-                  {post.excerpt}
-                </p>
-              </div>
-
-              <div className="pt-3 border-t border-[#E2E7E7] flex items-center gap-2 font-sans">
-                <PublicationTime value={post.date} />
-                <Link
-                  href={`/blog/${post.slug}`}
-                  className="ml-auto flex shrink-0 items-center gap-1 text-xs font-bold text-[#A14B92] hover:underline"
+        {/* 3. GRID DE ARTÍCULOS */}
+        <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+          {filteredPosts.length === 0 ? (
+            <div className="material-card-tonal col-span-full space-y-4 rounded-[2rem] p-8 text-center sm:p-12">
+              <p className="text-sm font-medium text-[#5C4E57]">
+                {blogPosts.some(post => post.published)
+                  ? 'No se encontraron artículos en esta categoría o búsqueda.'
+                  : 'Los artículos educativos estarán disponibles después de su revisión profesional.'}
+              </p>
+              {(selectedCategory !== 'Todos' || searchQuery) && (
+                <button
+                  type="button"
+                  onClick={() => { setSelectedCategory('Todos'); setSearchQuery(''); }}
+                  className="btn-cado-secondary material-button text-xs font-semibold"
                 >
-                  <span>Leer</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-              </div>
-            </article>
-          ))
-        )}
-      </div>
+                  Restablecer filtros
+                </button>
+              )}
+            </div>
+          ) : (
+            filteredPosts.map((post) => (
+              <article
+                key={post.id}
+                className="cado-hover-card material-card flex min-w-0 flex-col justify-between overflow-hidden rounded-[2rem] bg-white"
+              >
+                {post.coverImage && (
+                  <div className="overflow-hidden border-b border-[#E2E7E7] bg-[#F6F8F8]">
+                    <img
+                      src={post.coverImage}
+                      alt={post.coverAlt || post.title}
+                      width={640}
+                      height={360}
+                      loading="lazy"
+                      className="aspect-[16/9] w-full object-cover"
+                    />
+                  </div>
+                )}
+                <div className="flex flex-1 flex-col justify-between space-y-5 p-6 sm:p-7">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-sans">
+                      <span className="rounded-full bg-[#F8EFF6] px-3 py-1 font-bold uppercase tracking-wider text-[#8A3D7D]">
+                        {post.category}
+                      </span>
+                      <span className="flex items-center gap-1 text-[#5C4E57]">
+                        <Clock className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
+                        <span>{post.readTime}</span>
+                      </span>
+                    </div>
 
+                    <h2 className="font-title text-2xl font-semibold leading-snug text-[#513D49]">
+                      {post.title}
+                    </h2>
+
+                    <p className="line-clamp-3 text-xs leading-6 text-[#5C4E57] sm:text-sm">
+                      {post.excerpt}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 border-t border-[#E2E7E7] pt-4 font-sans">
+                    <PublicationTime value={post.date} />
+                    <Link
+                      href={`/blog/${post.slug}`}
+                      className="cado-link-sweep ml-auto shrink-0 text-xs"
+                    >
+                      <span>Leer artículo</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+      </div>
     </div>
   );
 }
