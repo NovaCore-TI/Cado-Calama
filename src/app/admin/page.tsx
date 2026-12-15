@@ -92,16 +92,31 @@ import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 
 type Section = 'resumen' | 'orientaciones' | 'disponibilidad' | 'derivaciones' | 'contenidos' | 'faq' | 'recursos' | 'testimonios' | 'integraciones';
 
-const navigation = [
-  { id: 'resumen', label: 'Resumen', icon: LayoutDashboard },
-  { id: 'orientaciones', label: 'Orientaciones', icon: Users },
-  { id: 'disponibilidad', label: 'Disponibilidad', icon: CalendarDays },
-  { id: 'derivaciones', label: 'Derivaciones', icon: ArrowRight },
-  { id: 'contenidos', label: 'Contenidos Blog', icon: FileText },
-  { id: 'faq', label: 'Preguntas Frecuentes', icon: HelpCircle },
-  { id: 'recursos', label: 'Guías para pacientes', icon: FileText },
-  { id: 'testimonios', label: 'Testimonios', icon: MessageCircle },
-  { id: 'integraciones', label: 'Integraciones', icon: Video },
+const navigationGroups = [
+  {
+    group: 'Atención diaria',
+    items: [
+      { id: 'resumen', label: 'Resumen', icon: LayoutDashboard },
+      { id: 'orientaciones', label: 'Orientaciones', icon: Users },
+      { id: 'disponibilidad', label: 'Disponibilidad', icon: CalendarDays },
+      { id: 'derivaciones', label: 'Derivaciones', icon: ArrowRight },
+    ],
+  },
+  {
+    group: 'Contenidos y pacientes',
+    items: [
+      { id: 'contenidos', label: 'Contenidos Blog', icon: FileText },
+      { id: 'faq', label: 'Preguntas Frecuentes', icon: HelpCircle },
+      { id: 'recursos', label: 'Guías para pacientes', icon: FileText },
+      { id: 'testimonios', label: 'Testimonios', icon: MessageCircle },
+    ],
+  },
+  {
+    group: 'Sistema',
+    items: [
+      { id: 'integraciones', label: 'Integraciones', icon: Video },
+    ],
+  },
 ] as const;
 
 const sectionTitles: Record<Section, { eyebrow: string; title: string; description: string }> = {
@@ -149,24 +164,49 @@ function StatCard({
   value,
   detail,
   icon: Icon,
+  onClick,
+  alert = false,
 }: {
   label: string;
   value: number | string;
   detail: string;
   icon: typeof CalendarDays;
+  onClick?: () => void;
+  alert?: boolean;
 }) {
-  return (
-    <div className="rounded-3xl border border-[#E2E7E7] bg-white p-6 shadow-sm transition hover:shadow-md">
+  const inner = (
+    <>
       <div className="flex items-start justify-between gap-3">
-        <span className="text-xs font-semibold text-[#766C75]">{label}</span>
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#A14B92]/10 text-[#A14B92]">
-          <Icon className="h-5 w-5" aria-hidden="true" />
+        <span className="text-xs font-semibold text-[#5C4E57]">{label}</span>
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${alert ? 'bg-amber-100 text-amber-800' : 'bg-[#F8EFF6] text-[#A14B92] group-hover:bg-[#A14B92] group-hover:text-white'}`}>
+          <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
       </div>
-      <strong className="mt-4 block font-title text-4xl font-semibold text-[#513D49]">
+      <strong className="mt-3 block font-title text-4xl font-semibold text-[#513D49]">
         {value}
       </strong>
-      <span className="mt-1 block text-xs leading-relaxed text-[#766C75]">{detail}</span>
+      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-[#5C4E57]">
+        <span>{detail}</span>
+        {onClick && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#A14B92] opacity-70 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden="true" />}
+      </div>
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={`group w-full rounded-2xl border bg-white p-5 text-left shadow-xs transition-colors hover:border-[#A14B92] hover:bg-[#F8EFF6]/30 ${alert ? 'border-amber-300' : 'border-[#E2E7E7]'}`}
+      >
+        {inner}
+      </button>
+    );
+  }
+
+  return (
+    <div className={`group rounded-2xl border bg-white p-5 shadow-xs ${alert ? 'border-amber-300' : 'border-[#E2E7E7]'}`}>
+      {inner}
     </div>
   );
 }
@@ -181,6 +221,7 @@ function DoctorDashboard() {
   const {
     supabaseStatus,
     refreshSupabaseData,
+    refreshAvailability,
     appointments,
     appointmentsError,
     appointmentsLoading,
@@ -282,9 +323,13 @@ function DoctorDashboard() {
   // Lista de artículos del blog: búsqueda, filtro por estado y de a 8 para que no crezca sin fin.
   const [postQuery, setPostQuery] = useState('');
   const [postFilter, setPostFilter] = useState<'todos' | 'publicados' | 'borradores'>('todos');
-  const filteredPosts = blogPosts.filter((post) =>
-    (postFilter === 'todos' || (postFilter === 'publicados') === post.published) &&
-    matchesSearchTerms([post.title, post.category, post.excerpt], postQuery));
+  const filteredPosts = useMemo(
+    () =>
+      blogPosts.filter((post) =>
+        (postFilter === 'todos' || (postFilter === 'publicados') === post.published) &&
+        matchesSearchTerms([post.title, post.category, post.excerpt], postQuery)),
+    [blogPosts, postFilter, postQuery],
+  );
   const postPager = usePagedList(filteredPosts, 8);
 
   // Disponibilidad
@@ -596,18 +641,35 @@ function DoctorDashboard() {
     });
   }, [appointments]);
 
-  const scheduled = uniqueAppointments.filter((a) => a.status === 'Programada').length;
-  const completed = uniqueAppointments.filter((a) => a.status === 'Realizada').length;
-  const derived = uniqueAppointments.filter((a) =>
-    a.derivationStatus ? a.derivationStatus === 'Derivada a Dentalink' : a.status === 'Derivada a Dentalink'
-  );
+  const { scheduled, completed, derived } = useMemo(() => {
+    let scheduledCount = 0;
+    let completedCount = 0;
+    const derivedList: Appointment[] = [];
+    for (const a of uniqueAppointments) {
+      if (a.status === 'Programada') scheduledCount++;
+      else if (a.status === 'Realizada') completedCount++;
+      if (a.derivationStatus ? a.derivationStatus === 'Derivada a Dentalink' : a.status === 'Derivada a Dentalink') {
+        derivedList.push(a);
+      }
+    }
+    return { scheduled: scheduledCount, completed: completedCount, derived: derivedList };
+  }, [uniqueAppointments]);
 
   // Búsqueda sin tildes ni mayúsculas; luego se reparte entre "Por atender" e "Historial".
-  const searchedAppointments = uniqueAppointments.filter((appointment) => matchesAppointment(appointment, query));
-  const inbox = splitInbox(searchedAppointments, chileNow(), recentlyClosed);
+  const searchedAppointments = useMemo(
+    () => uniqueAppointments.filter((appointment) => matchesAppointment(appointment, query)),
+    [uniqueAppointments, query],
+  );
+  const inbox = useMemo(
+    () => splitInbox(searchedAppointments, chileNow(), recentlyClosed),
+    [searchedAppointments, recentlyClosed],
+  );
   const activeCount = inbox.pendingClose.length + inbox.upcoming.length;
-  const filteredHistory = inbox.history.filter(
-    (appointment) => statusFilter === 'todas' || appointment.status === statusFilter
+  const filteredHistory = useMemo(
+    () => inbox.history.filter(
+      (appointment) => statusFilter === 'todas' || appointment.status === statusFilter
+    ),
+    [inbox.history, statusFilter],
   );
   const visibleHistory = filteredHistory.slice(0, historyLimit);
 
@@ -682,19 +744,22 @@ function DoctorDashboard() {
   } | null>(null);
   const [googleNotification, setGoogleNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const fetchGoogleDoctorStatus = async () => {
+  const fetchGoogleDoctorStatus = useCallback(async () => {
     const requestedDoctor = doctorUser?.id;
     if (!requestedDoctor) return;
     try {
-      const res = await fetch('/api/doctores');
+      const res = await fetch('/api/doctores', { cache: 'no-store' });
       const json = await res.json();
       if (currentDoctorId.current === requestedDoctor && json.ok && Array.isArray(json.data) && json.data[0]?.id === requestedDoctor) {
         setGoogleDoctor(json.data[0]);
       }
     } catch {}
-  };
+  }, [doctorUser?.id]);
 
-  useLiveUpdates({ scope: 'doctor', doctorId: doctorUser?.id, authUserId: doctorUser?.auth_user_id, resources: ['profile'] }, fetchGoogleDoctorStatus);
+  useLiveUpdates(
+    { scope: 'doctor', doctorId: doctorUser?.id, authUserId: doctorUser?.auth_user_id, resources: ['profile'], skipInitialConnect: true },
+    fetchGoogleDoctorStatus,
+  );
 
   useEffect(() => {
     setQuery('');
@@ -964,19 +1029,26 @@ function DoctorDashboard() {
   // Bloques (fecha|hora) que se están guardando ahora: el tablero los muestra difuminados
   // y con "Quitando…" hasta que el servidor confirma y la agenda se recarga.
   const [pendingAgendaSlots, setPendingAgendaSlots] = useState<string[]>([]);
-  async function saveAgenda(slots: string[], save = toggleSlotAvailability) {
+  async function saveAgenda(slots: string[], save?: (slot: string) => Promise<boolean>) {
     if (agendaRunning.current) return false;
     agendaRunning.current = true;
     const owner = currentDoctorId.current;
+    const uniqueSlots = [...new Set(slots)];
+    const deferRefresh = !save && uniqueSlots.length > 1;
     setAgendaBusy(true);
-    setPendingAgendaSlots(slots);
+    setPendingAgendaSlots(uniqueSlots);
     setAgendaMessage('Guardando cambios de agenda…');
     try {
-      const result = await saveSlotBatch(slots, async (slot) => {
+      const result = await saveSlotBatch(uniqueSlots, async (slot) => {
         if (currentDoctorId.current !== owner) return false;
-        return save(slot);
+        if (save) return save(slot);
+        return toggleSlotAvailability(slot, deferRefresh ? { skipRefresh: true } : undefined);
       });
       if (currentDoctorId.current !== owner) return false;
+      if (deferRefresh && result.saved > 0) {
+        await refreshAvailability?.();
+        if (currentDoctorId.current !== owner) return false;
+      }
       setAgendaMessage(`Se guardaron ${result.saved} cambios.${result.failed ? ` No se pudieron guardar ${result.failed}; revisa la conexión y vuelve a intentarlo.` : ''}`);
       return result.failed === 0 && result.saved > 0;
     } finally {
@@ -1180,28 +1252,81 @@ function DoctorDashboard() {
 
   // Tarjeta de una orientación (se usa en "Por atender" y en el "Historial").
   function renderAppointmentCard(app: Appointment, variant: 'pendiente' | 'proxima' | 'historial') {
+    const cleanPhone = app.phone.replace(/[^0-9]/g, '');
+    const waHref = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(
+      `Hola ${app.patientName}, le saluda ${doctorUser?.nombre || 'su profesional'} de CADO Odontología Calama respecto a su Sesión de Acercamiento Virtual (SAV) del ${app.date} a las ${app.time} hrs.`,
+    )}`;
+    const soundCue = app.comfortProfile.tes
+      ? app.comfortProfile.tes.music || 'Sin preferencia musical'
+      : app.comfortProfile.soundPreference === 'silencio'
+      ? 'Silencio total'
+      : 'Música suave';
+    const anxietyCue = app.questionnaire?.feeling && app.questionnaire.feeling !== 'no_responde'
+      ? app.questionnaire.feeling
+      : null;
+
     return (
       <article
         key={app.id}
-        className={`material-card-tonal rounded-3xl p-6 transition hover:shadow-md ${variant === 'pendiente' ? 'border-l-4 border-amber-500' : ''} ${recentlyClosed.includes(app.id) ? 'opacity-75' : ''}`}
+        className={`rounded-2xl border bg-white p-5 shadow-xs transition-colors hover:border-[#A14B92]/45 ${variant === 'pendiente' ? 'border-l-4 border-amber-500 border-y-[#E2E7E7] border-r-[#E2E7E7]' : 'border-[#E2E7E7]'} ${recentlyClosed.includes(app.id) ? 'opacity-75' : ''}`}
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <span className="font-mono text-xs font-bold text-[#A14B92]">
-              {app.id}
-            </span>
-            <h2 className="font-title text-2xl font-semibold text-[#513D49]">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md bg-[#F8EFF6] px-2 py-0.5 font-mono text-[11px] font-bold text-[#8A3D7D]">
+                {app.id}
+              </span>
+              <span className="text-xs font-semibold text-[#513D49]">
+                {app.date} · {app.time} hrs
+              </span>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${app.syncStatus === 'Sincronizado' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
+                Google: {app.syncStatus === 'Sincronizado' ? 'Sincronizado' : 'Pendiente'}
+              </span>
+            </div>
+
+            <h2 className="font-title text-2xl font-semibold leading-tight text-[#513D49]">
               {app.patientName}
             </h2>
-            <p className="text-xs text-[#766C75]">
-              {app.date} a las {app.time} hrs · {app.email} · {app.phone}
+
+            <p className="text-xs text-[#5C4E57]">
+              {app.email} · {app.phone}
             </p>
-            <p className="text-xs text-[#766C75]">Google: {app.syncStatus === 'Sincronizado' ? 'Sincronizado' : 'Pendiente de sincronización'}</p>
+
+            {/* Resumen de confort visible en 1 segundo */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="rounded-full border border-[#E2E7E7] bg-[#F6F8F8] px-2.5 py-0.5 text-[11px] font-medium text-[#513D49]">
+                Ambiente: {soundCue}
+              </span>
+              {anxietyCue && (
+                <span className="rounded-full border border-[#A14B92]/25 bg-[#F8EFF6] px-2.5 py-0.5 text-[11px] font-semibold text-[#8A3D7D]">
+                  Sensibilidad: {anxietyCue}
+                </span>
+              )}
+              {app.comfortProfile.handSignalPledge && (
+                <span className="rounded-full border border-[#E2E7E7] bg-[#F6F8F8] px-2.5 py-0.5 text-[11px] font-medium text-[#513D49]">
+                  Señal de mano activa
+                </span>
+              )}
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  app.questionnaire
+                    ? 'bg-emerald-50 text-emerald-800'
+                    : 'bg-[#F6F8F8] text-[#766C75]'
+                }`}
+              >
+                {app.questionnaire ? '✓ Cuestionario completo' : 'Sin cuestionario'}
+              </span>
+            </div>
+
             {variant === 'pendiente' && !recentlyClosed.includes(app.id) && (
-              <p className="text-xs font-semibold text-amber-800">La hora ya pasó: indica si se realizó o si el paciente no asistió.</p>
+              <p className="pt-1 text-xs font-semibold text-amber-800">
+                La hora ya pasó: cierra la cita para mantener tu bandeja al día.
+              </p>
             )}
             {recentlyClosed.includes(app.id) && (
-              <p className="text-xs font-semibold text-[#8A3D7D]">Cerrada recién · se moverá al Historial al cambiar de pestaña.</p>
+              <p className="pt-1 text-xs font-semibold text-[#8A3D7D]">
+                Cerrada recién · se moverá al Historial al cambiar de pestaña.
+              </p>
             )}
           </div>
 
@@ -1211,65 +1336,76 @@ function DoctorDashboard() {
                 app.status === 'Programada'
                   ? 'bg-emerald-100 text-emerald-800'
                   : app.status === 'Realizada'
-                  ? 'bg-purple-100 text-[#A14B92]'
-                  : 'bg-gray-100 text-gray-700'
+                  ? 'bg-[#F8EFF6] text-[#8A3D7D]'
+                  : 'bg-[#F6F8F8] text-[#5C4E57]'
               }`}
             >
               {app.status}
             </span>
 
-            <span
-              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                app.questionnaire
-                  ? 'bg-purple-100 text-[#8A3D7D]'
-                  : 'bg-gray-100 text-[#766C75]'
-              }`}
-            >
-              {app.questionnaire ? 'Cuestionario completado' : 'Sin cuestionario'}
-            </span>
+            {variant === 'pendiente' && app.status === 'Programada' && (
+              <button
+                type="button"
+                onClick={() => changeAppointmentStatus(app, 'Realizada')}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Marcar realizada</span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => setOpenAppointmentId(app.id)}
-              className="btn-cado-primary rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
+              className="btn-cado-primary rounded-xl px-4 py-2 text-xs font-semibold"
             >
-              Ver Ficha Clínica y Confort
+              Ver Ficha Clínica
             </button>
           </div>
         </div>
 
         {/* ACCIONES RÁPIDAS DE LA CITA */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E7E7] pt-4">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E7E7] pt-3.5">
           <div className="flex flex-wrap gap-2">
-            <a
-              href={`tel:${app.phone}`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-semibold hover:bg-[#F6F8F8]"
-            >
-              <Phone className="h-3.5 w-3.5 text-[#A14B92]" />
-              <span>Llamar</span>
-            </a>
-
             {app.meetLink && variant !== 'historial' && (
               <a
                 href={app.meetLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3 py-2 text-xs font-semibold text-[#A14B92] hover:bg-[#F8EFF6]"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#A14B92]/35 bg-[#F8EFF6] px-3 py-1.5 text-xs font-bold text-[#8A3D7D] hover:bg-[#F1DFEE]"
               >
-                <Video className="h-3.5 w-3.5" />
-                <span>Google Meet</span>
+                <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Entrar a Google Meet</span>
               </a>
             )}
+
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+            >
+              <MessageCircle className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+              <span>WhatsApp</span>
+            </a>
+
+            <a
+              href={`tel:${app.phone}`}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#E2E7E7] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49] hover:border-[#A14B92]"
+            >
+              <Phone className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
+              <span>Llamar</span>
+            </a>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <label className="text-xs font-semibold text-[#766C75]">
+            <label className="text-xs font-semibold text-[#5C4E57]">
               Estado:
               <select
                 value={app.status}
                 disabled={app.status === 'Cancelada'}
-                  onChange={(e) => changeAppointmentStatus(app, e.target.value as Appointment['status'])}
-                className="ml-2 rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49] disabled:opacity-60"
+                onChange={(e) => changeAppointmentStatus(app, e.target.value as Appointment['status'])}
+                className="ml-2 rounded-xl border border-[#C6CFD0] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49] disabled:opacity-60"
               >
                 <option value="Programada" disabled={app.status !== 'Programada'}>Programada</option>
                 <option value="Realizada">Realizada</option>
@@ -1278,13 +1414,13 @@ function DoctorDashboard() {
               </select>
             </label>
 
-            <label className="text-xs font-semibold text-[#766C75]">
+            <label className="text-xs font-semibold text-[#5C4E57]">
               Derivación:
               <select
                 value={offlineChanges.derivations?.[app.id]?.next ?? app.derivationStatus ?? 'Sin derivación'}
                 disabled={Boolean(syncingDerivation)}
                 onChange={(e) => changeDerivation(app, e.target.value as DerivationStatus)}
-                className="ml-2 rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49]"
+                className="ml-2 rounded-xl border border-[#C6CFD0] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49]"
               >
                 <option value="Sin derivación">Sin derivación</option>
                 <option value="Pendiente presencial">Pendiente presencial</option>
@@ -1306,10 +1442,11 @@ function DoctorDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F8F8] text-[#513D49] lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
+    <div className="min-h-screen bg-[#F6F8F8] text-[#513D49] lg:grid lg:grid-cols-[288px_minmax(0,1fr)]">
       {/* SIDEBAR DE NAVEGACIÓN */}
-      <aside className="border-b border-[#E2E7E7] bg-white px-6 py-6 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
-        <div className="flex items-center justify-between gap-4">
+      <aside className="relative overflow-hidden border-b border-[#E2E7E7] bg-white px-6 py-6 shadow-[4px_0_24px_-20px_rgba(81,61,73,0.18)] lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
+        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#B3BFBF] via-[#A14B92] to-[#B3BFBF]" aria-hidden="true" />
+        <div className="flex items-center justify-between gap-4 pt-1">
           <Image
             src="/brand/image2.png"
             alt="CADO Odontología"
@@ -1317,73 +1454,86 @@ function DoctorDashboard() {
             height={48}
             className="h-10 w-auto object-contain"
           />
-          <span className="rounded-full border border-[#B3BFBF] bg-[#F6F8F8] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A14B92]">
+          <span className="rounded-full border border-[#A14B92]/25 bg-[#F8EFF6] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8A3D7D]">
             Intranet
           </span>
         </div>
 
-        <div className="mt-8 hidden border-t border-[#E2E7E7] pt-6 lg:block">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-[#A14B92]">
+        <div className="mt-7 hidden rounded-2xl border border-[#E2E7E7] bg-[#F6F8F8] p-4 lg:block">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#8A3D7D]">
             Espacio Clínico
           </p>
-          <h2 className="mt-1 font-title text-xl font-semibold text-[#513D49]">
+          <h2 className="mt-1 font-title text-2xl font-semibold leading-snug text-[#513D49]">
             {doctorUser?.nombre || 'Profesional CADO'}
           </h2>
-          <p className="text-xs text-[#766C75]">{doctorUser?.rol || 'CADO Odontología · Calama'}</p>
+          <p className="mt-0.5 text-xs text-[#5C4E57]">{doctorUser?.rol || 'CADO Odontología · Calama'}</p>
         </div>
 
-        {/* MENÚ DE SECCIONES */}
+        {/* MENÚ DE SECCIONES AGRUPADO POR FLUJO CLÍNICO */}
         <nav
           data-tour="sidebar-nav"
           aria-label="Secciones del panel clínico"
-          className="mt-6 flex flex-wrap gap-1.5 pb-2 lg:mt-8 lg:flex-col"
+          className="mt-5 space-y-4 pb-2 lg:mt-6 lg:overflow-y-auto"
         >
-          {navigation.map(({ id, label, icon: Icon }) => {
-            const isCurrent = section === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => navigateSection(id)}
-                aria-current={isCurrent ? 'page' : undefined}
-                className={`flex min-h-11 items-center gap-3 rounded-full px-4 py-3 text-left text-xs font-semibold transition lg:w-full ${
-                  isCurrent
-                    ? 'bg-[#A14B92] text-white shadow-sm'
-                    : 'text-[#665D66] hover:bg-[#F6F8F8] hover:text-[#513D49]'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{label}</span>
-                {id === 'orientaciones' && scheduled > 0 && (
-                  <span
-                    className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      isCurrent ? 'bg-white text-[#A14B92]' : 'bg-[#A14B92]/10 text-[#A14B92]'
-                    }`}
-                  >
-                    {scheduled}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {navigationGroups.map((group) => (
+            <div key={group.group} className="space-y-1">
+              <p className="hidden px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-[#766C75] lg:block">
+                {group.group}
+              </p>
+              <div className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-0.5">
+                {group.items.map(({ id, label, icon: Icon }) => {
+                  const isCurrent = section === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => navigateSection(id)}
+                      aria-current={isCurrent ? 'page' : undefined}
+                      className={`flex min-h-10 items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-xs font-semibold transition-colors lg:w-full ${
+                        isCurrent
+                          ? 'bg-[#A14B92] text-white shadow-xs'
+                          : 'text-[#5C4E57] hover:bg-[#F8EFF6]/70 hover:text-[#513D49]'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{label}</span>
+                      {id === 'orientaciones' && (scheduled > 0 || inbox.pendingClose.length > 0) && (
+                        <span
+                          className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            isCurrent
+                              ? 'bg-white text-[#8A3D7D]'
+                              : inbox.pendingClose.length > 0
+                              ? 'bg-amber-100 text-amber-900'
+                              : 'bg-[#F8EFF6] text-[#8A3D7D]'
+                          }`}
+                        >
+                          {scheduled}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         {/* PIE DE SIDEBAR */}
-        <div className="mt-auto hidden border-t border-[#E2E7E7] pt-5 lg:block space-y-3">
-          <div className="flex items-center gap-2 text-xs text-[#766C75]">
+        <div className="mt-auto hidden space-y-3 border-t border-[#E2E7E7] pt-5 lg:block">
+          <div className="flex items-center gap-2 text-xs text-[#5C4E57]">
             <span
               className={`h-2.5 w-2.5 rounded-full ${
                 online ? 'bg-[#10B981] animate-pulse motion-reduce:animate-none' : 'bg-amber-400'
               }`}
             />
-            <span className="truncate">
+            <span className="truncate font-medium">
               {!online ? 'Sin conexión' : realtimeConnected ? 'En vivo (Automático)' : 'Base de datos en línea'}
             </span>
           </div>
 
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-semibold text-[#8A3D7D] hover:underline"
+            className="cado-link-sweep text-xs"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Ver sitio público</span>
@@ -1394,12 +1544,12 @@ function DoctorDashboard() {
       {/* ÁREA DE CONTENIDO */}
       <div className="min-w-0">
         {/* TOP BAR */}
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E7E7] bg-white/90 px-6 py-4 backdrop-blur-md sm:px-9">
-          <div className="space-y-0.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#A14B92]">
+        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E7E7] bg-white/95 px-6 py-4 shadow-[0_6px_24px_-20px_rgba(81,61,73,0.22)] backdrop-blur-md sm:px-9">
+          <div className="space-y-1">
+            <span className="section-eyebrow text-[10px]">
               CADO · {title.eyebrow}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-semibold text-[#513D49]">Portal de Gestión Clínica</p>
               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" />
@@ -1408,10 +1558,10 @@ function DoctorDashboard() {
             </div>
           </div>
 
-          <div data-tour="realtime-bar" className="flex items-center gap-3">
+          <div data-tour="realtime-bar" className="flex flex-wrap items-center gap-2.5">
             {/* INDICADOR DE REALTIME WEBSOCKETS */}
             <div
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${
                 realtimeConnected
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                   : 'border-amber-200 bg-amber-50 text-amber-800'
@@ -1435,7 +1585,7 @@ function DoctorDashboard() {
               type="button"
               onClick={() => setTourOpen(true)}
               aria-label="Abrir tour guiado de la intranet"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5D3E2] bg-[#F8EFF6] px-3 py-1.5 text-xs font-semibold text-[#8A3D7D] transition hover:border-[#A14B92]/50 hover:bg-[#F1DFEE]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#A14B92]/25 bg-[#F8EFF6] px-3.5 py-1.5 text-xs font-semibold text-[#8A3D7D] transition hover:border-[#A14B92]/50 hover:bg-[#F1DFEE]"
             >
               <Sparkles className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
               <span className="hidden sm:inline">Tour guiado</span>
@@ -1446,7 +1596,7 @@ function DoctorDashboard() {
               onClick={handleRefreshBackend}
               disabled={isRefreshing}
               aria-label="Actualizar vista del panel"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49] hover:bg-[#F6F8F8] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#C6CFD0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] transition hover:border-[#A14B92] hover:bg-[#F8EFF6] disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 text-[#A14B92] ${isRefreshing ? 'animate-spin' : ''}`}
@@ -1458,7 +1608,7 @@ function DoctorDashboard() {
             <button
               type="button"
               onClick={() => requestDiscard(() => void logoutDoctor())}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#9F2135]/25 bg-[#FFF5F6] px-3.5 py-1.5 text-xs font-semibold text-[#9F2135] transition hover:bg-red-100"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Cerrar sesión</span>
@@ -1545,21 +1695,43 @@ function DoctorDashboard() {
             </aside>
           )}
 
-          <div>
-            <span className="section-eyebrow">{title.eyebrow}</span>
-            <h1 ref={sectionHeading} tabIndex={-1} className="mt-2 font-title text-3xl font-semibold text-[#513D49] sm:text-4xl">
-              {title.title}
-            </h1>
-            <p role="status" className="text-sm text-[#513D49]">
-              {!online && 'Sin conexión. Puedes guardar borradores y derivaciones en este dispositivo. '}
-              {offlineChanges.article && 'Un borrador local pendiente. '}
-              {Object.keys(offlineChanges.derivations ?? {}).length > 0 &&
-                `${Object.keys(offlineChanges.derivations ?? {}).length} derivaciones pendientes. `}
-              {offlineMessage}
-            </p>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#766C75]">
-              {title.description}
-            </p>
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E7E7] pb-5">
+            <div className="min-w-0">
+              <span className="section-eyebrow">{title.eyebrow}</span>
+              <h1 ref={sectionHeading} tabIndex={-1} className="mt-1.5 font-title text-3xl font-semibold text-[#513D49] sm:text-4xl">
+                {title.title}
+              </h1>
+              <p role="status" className="text-xs font-semibold text-[#8A3D7D] empty:hidden">
+                {!online && 'Sin conexión. Puedes guardar borradores y derivaciones en este dispositivo. '}
+                {offlineChanges.article && 'Un borrador local pendiente. '}
+                {Object.keys(offlineChanges.derivations ?? {}).length > 0 &&
+                  `${Object.keys(offlineChanges.derivations ?? {}).length} derivaciones pendientes. `}
+                {offlineMessage}
+              </p>
+              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#5C4E57] sm:text-sm">
+                {title.description}
+              </p>
+            </div>
+            {section === 'resumen' && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigateSection('disponibilidad')}
+                  className="btn-cado-primary inline-flex min-h-10 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+                >
+                  <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Abrir horarios</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateSection('orientaciones')}
+                  className="btn-cado-secondary inline-flex min-h-10 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+                >
+                  <Users className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
+                  <span>Ir a bandeja</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* =============================================================== */}
@@ -1581,131 +1753,203 @@ function DoctorDashboard() {
             </p>
           )}
           {section === 'resumen' && (
-            <div className="space-y-8">
+            <div className="space-y-6">
+              {inbox.pendingClose.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3.5 text-xs text-amber-950">
+                  <div className="flex items-center gap-2.5">
+                    <Clock3 className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                    <span>
+                      Tienes <strong>{inbox.pendingClose.length} {inbox.pendingClose.length === 1 ? 'orientación' : 'orientaciones'}</strong> cuya hora ya pasó y falta cerrar.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInboxView('activas');
+                      navigateSection('orientaciones');
+                    }}
+                    className="rounded-xl bg-amber-800 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-900"
+                  >
+                    Cerrar ahora →
+                  </button>
+                </div>
+              )}
+
               <div data-tour="resumen-kpis" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard
                   label="Orientaciones programadas"
                   value={clinicalUnavailable ? '—' : scheduled}
-                  detail="Pendientes de realizar"
+                  detail="Ir a bandeja activa"
                   icon={CalendarDays}
+                  onClick={() => {
+                    setInboxView('activas');
+                    navigateSection('orientaciones');
+                  }}
                 />
                 <StatCard
                   label="Orientaciones realizadas"
                   value={clinicalUnavailable ? '—' : completed}
-                  detail="Historial acumulado"
+                  detail="Ver historial clínico"
                   icon={CheckCircle2}
+                  onClick={() => {
+                    setInboxView('historial');
+                    navigateSection('orientaciones');
+                  }}
                 />
                 <StatCard
                   label="Derivadas a Dentalink"
                   value={clinicalUnavailable ? '—' : derived.length}
-                  detail="Continuidad presencial"
+                  detail="Seguimiento presencial"
                   icon={ArrowRight}
+                  onClick={() => navigateSection('derivaciones')}
                 />
                 <StatCard
                   label="Bloques virtuales"
                   value={availableSlots.length}
-                  detail="Horarios configurados"
+                  detail={availableSlots.length === 0 ? 'Sin horarios abiertos' : 'Gestionar disponibilidad'}
                   icon={Clock3}
+                  alert={availableSlots.length === 0}
+                  onClick={() => navigateSection('disponibilidad')}
                 />
               </div>
 
-              <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-                {/* PRÓXIMAS ORIENTACIONES */}
-                <section className="material-card-tonal rounded-3xl p-6 sm:p-7 space-y-5">
-                  <div className="flex items-center justify-between">
+              <div className="grid gap-6 xl:grid-cols-[1.55fr_1fr]">
+                {/* PRÓXIMAS ORIENTACIONES CON ACCIÓN DIRECTA A MEET Y FICHA */}
+                <section className="space-y-4 rounded-3xl border border-[#E2E7E7] bg-white p-6 shadow-xs sm:p-7">
+                  <div className="flex items-center justify-between gap-3">
                     <div>
                       <h2 className="font-title text-2xl font-semibold text-[#513D49]">
                         Próximas orientaciones
                       </h2>
-                      <p className="text-xs text-[#766C75]">
-                        Pacientes con sesión telemática agendada
+                      <p className="text-xs text-[#5C4E57]">
+                        Acceso directo a ficha TES y sala Google Meet
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setSection('orientaciones')}
-                      className="text-xs font-bold text-[#A14B92] hover:underline"
+                      className="text-xs font-bold text-[#8A3D7D] hover:underline"
                     >
                       Ver todas ({appointments.length}) →
                     </button>
                   </div>
 
                   {scheduled === 0 ? (
-                    <div className="rounded-2xl bg-[#F6F8F8] p-8 text-center space-y-2">
+                    <div className="space-y-2 rounded-2xl border border-[#E2E7E7] bg-[#F6F8F8] p-8 text-center">
                       <CalendarDays className="mx-auto h-8 w-8 text-[#B3BFBF]" />
                       <p className="text-sm font-semibold text-[#513D49]">
                         {clinicalUnavailable ? 'Historial no disponible' : 'No hay orientaciones pendientes'}
                       </p>
-                      <p className="text-xs text-[#766C75]">
+                      <p className="text-xs text-[#5C4E57]">
                         {clinicalUnavailable ? 'Espera la carga o vuelve a intentarlo.' : 'Las nuevas reservas aparecerán aquí automáticamente.'}
                       </p>
                     </div>
                   ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-2.5">
                       {appointments
                         .filter((a) => a.status === 'Programada')
-                        .slice(0, 4)
+                        .slice(0, 5)
                         .map((a) => (
-                          <button
-                            type="button"
+                          <div
                             key={a.id}
-                            onClick={() => {
-                              setSection('orientaciones');
-                              setOpenAppointmentId(a.id);
-                            }}
-                            className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-2xl border border-[#E2E7E7] bg-white p-4 text-left transition hover:border-[#A14B92] hover:bg-[#F6F8F8]"
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E7E7] bg-[#F6F8F8]/60 p-4 transition-colors hover:border-[#A14B92]/50 hover:bg-white"
                           >
-                            <div className="space-y-0.5">
-                              <strong className="block text-sm font-semibold text-[#513D49]">
+                            <div className="min-w-0 space-y-0.5">
+                              <strong className="block truncate text-sm font-semibold text-[#513D49]">
                                 {a.patientName}
                               </strong>
-                              <p className="text-xs text-[#766C75]">
+                              <p className="text-xs text-[#5C4E57]">
                                 {a.date} · {a.time} hrs ·{' '}
-                                <span className="font-medium text-[#A14B92]">
+                                <span className="font-semibold text-[#8A3D7D]">
                                   {a.comfortProfile.tes ? (a.comfortProfile.tes.music || 'Sin preferencia musical') : a.comfortProfile.soundPreference === 'silencio'
                                     ? 'Silencio'
                                     : 'Música suave'}
                                 </span>
                               </p>
                             </div>
-                            <ChevronRight className="h-4 w-4 text-[#A14B92]" aria-hidden="true" />
-                          </button>
+                            <div className="flex items-center gap-2">
+                              {a.meetLink && (
+                                <a
+                                  href={a.meetLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-[#A14B92]/30 bg-[#F8EFF6] px-3 py-1.5 text-xs font-bold text-[#8A3D7D] hover:bg-[#F1DFEE]"
+                                >
+                                  <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Meet</span>
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSection('orientaciones');
+                                  setOpenAppointmentId(a.id);
+                                }}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-[#E2E7E7] bg-white px-3 py-1.5 text-xs font-semibold text-[#513D49] hover:border-[#A14B92]"
+                              >
+                                <span>Ficha</span>
+                                <ChevronRight className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
                         ))}
                     </div>
                   )}
                 </section>
 
-                {/* ESTADO DEL BACKEND */}
-                <section className="material-card-tonal rounded-3xl p-6 sm:p-7 space-y-4">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#A14B92]/10 text-[#A14B92]">
-                    <Zap className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <h2 className="font-title text-2xl font-semibold text-[#513D49]">
-                    Base de Datos en la Nube
-                  </h2>
-                  <p className="text-xs leading-relaxed text-[#665D66]">
-                    {supabaseStatus.message}
-                  </p>
-                  <div className="rounded-2xl border border-[#E2E7E7] bg-[#F6F8F8] p-3 text-xs space-y-1">
-                    <p className="font-semibold text-[#513D49]">
-                      Estado:{' '}
-                      <span className="text-[#10B981]">
-                        {online ? 'Conectado a la nube' : 'Sin conexión'}
+                {/* ACCESOS DIRECTOS + ESTADO DEL SISTEMA */}
+                <div className="space-y-5">
+                  <section className="space-y-3 rounded-3xl border border-[#E2E7E7] bg-white p-6 shadow-xs">
+                    <h2 className="font-title text-xl font-semibold text-[#513D49]">
+                      Atajos de contenido
+                    </h2>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { id: 'contenidos' as Section, label: 'Blog clínico', icon: FileText },
+                        { id: 'recursos' as Section, label: 'Guías PDF', icon: FileText },
+                        { id: 'faq' as Section, label: 'Preguntas FAQ', icon: HelpCircle },
+                        { id: 'testimonios' as Section, label: 'Testimonios', icon: MessageCircle },
+                      ].map(({ id, label, icon: ItemIcon }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => navigateSection(id)}
+                          className="flex items-center gap-2 rounded-xl border border-[#E2E7E7] bg-[#F6F8F8]/70 px-3 py-2.5 text-left text-xs font-semibold text-[#513D49] transition-colors hover:border-[#A14B92] hover:bg-[#F8EFF6]"
+                        >
+                          <ItemIcon className="h-3.5 w-3.5 shrink-0 text-[#A14B92]" aria-hidden="true" />
+                          <span className="truncate">{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="space-y-3 rounded-3xl border border-[#E2E7E7] bg-white p-6 shadow-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="font-title text-xl font-semibold text-[#513D49]">
+                        Estado del sistema
+                      </h2>
+                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${online ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
+                        {online ? 'En línea' : 'Sin conexión'}
                       </span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-[#5C4E57]">
+                      {supabaseStatus.message}
                     </p>
-                    <p className="text-[#766C75]">
-                      Tablas clínicas: {supabaseStatus.tablesReady ? 'Listas y verificadas' : 'Pendientes'}
-                    </p>
-                  </div>
-                  <Link
-                    href="/api/health"
-                    target="_blank"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8A3D7D] hover:underline"
-                  >
-                    <span>Ver estado JSON (/api/health)</span>
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                </section>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E7E7] bg-[#F6F8F8] px-3.5 py-2.5 text-xs">
+                      <span className="text-[#5C4E57]">
+                        Tablas: <strong className="text-[#513D49]">{supabaseStatus.tablesReady ? 'Verificadas' : 'Pendientes'}</strong>
+                      </span>
+                      <Link
+                        href="/api/health"
+                        target="_blank"
+                        className="inline-flex items-center gap-1 font-semibold text-[#8A3D7D] hover:underline"
+                      >
+                        <span>/api/health</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </section>
+                </div>
               </div>
             </div>
           )}
