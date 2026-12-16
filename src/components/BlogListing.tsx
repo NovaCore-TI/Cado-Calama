@@ -85,19 +85,39 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
         />
         <div className="relative mx-auto flex max-w-6xl flex-col justify-between gap-8 md:flex-row md:items-end">
           <div className="max-w-2xl space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
+            <div className="cado-hero-stagger-1 inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
               <BookOpen className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
               <span>Educación sin Miedos</span>
             </div>
 
-            <div className="space-y-1">
+            <div className="cado-hero-stagger-2 space-y-1">
               <span className="font-script block text-2xl text-[#A14B92] sm:text-3xl">Artículos y Consejos</span>
               <h1 className="font-title text-4xl font-semibold leading-tight text-[#513D49] sm:text-5xl lg:text-6xl">
-                Blog de Salud Oral en Calama
+                Blog de{' '}
+                <span className="relative inline-block">
+                  <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#A14B92]">
+                    Salud Oral
+                  </em>
+                  <svg
+                    viewBox="0 0 220 14"
+                    fill="none"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -bottom-1.5 left-0 h-3 w-full text-[#A14B92]/60"
+                  >
+                    <path
+                      d="M3 10.5C58 3.5 148 2.5 217 9.5"
+                      stroke="currentColor"
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                      className="cado-brush-draw"
+                    />
+                  </svg>
+                </span>{' '}
+                en Calama
               </h1>
             </div>
 
-            <p className="text-sm leading-7 text-[#5C4E57] sm:text-base">
+            <p className="cado-hero-stagger-3 text-sm leading-7 text-[#5C4E57] sm:text-base">
               {blogPosts.some(post => post.published)
                 ? 'Artículos educativos revisados por el equipo clínico de CADO sobre dolor orofacial, miedo dental, bruxismo y cuidados postoperatorios.'
                 : 'Este espacio reúne contenido educativo sobre salud oral. Las publicaciones se mostrarán cuando el equipo clínico revise y apruebe sus textos.'}
@@ -105,7 +125,7 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
           </div>
 
           {/* BUSCADOR DE ARTÍCULOS */}
-          <div className="relative w-full font-sans md:w-80">
+          <div className="cado-hero-stagger-4 relative w-full font-sans md:w-80">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#766C75]" aria-hidden="true" />
             <input
               type="text"
@@ -172,7 +192,7 @@ export default function BlogListing({ initialPosts }: { initialPosts: BlogPost[]
             filteredPosts.map((post) => (
               <article
                 key={post.id}
-                className="cado-hover-card material-card flex min-w-0 flex-col justify-between overflow-hidden rounded-[2rem] bg-white"
+                className="cado-hover-card cado-card-accent material-card flex min-w-0 flex-col justify-between overflow-hidden rounded-[2rem] bg-white"
               >
                 {post.coverImage && (
                   <div className="overflow-hidden border-b border-[#E2E7E7] bg-[#F6F8F8]">

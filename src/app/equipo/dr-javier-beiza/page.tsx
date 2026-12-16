@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { CLINIC, TES_URL, SAV_URL, whatsappUrl } from '@/lib/clinic';
 import { SavSteps } from '@/components/SavSteps';
 import { WhatsAppIcon } from '@/components/WhatsAppIcon';
-import { BrandRhythmPills } from '@/components/BrandPills';
+import { BrandRhythmPills, DentalToothMark } from '@/components/BrandPills';
 import { ScrollReveal } from '@/components/ScrollReveal';
 import { SITE_URL, serializeStructuredData } from '@/lib/site';
 import { dentistStructuredData } from '@/lib/structured-data';
@@ -21,7 +21,6 @@ import {
   Mail,
   MapPin,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 
 export const metadata = publicMetadata({
@@ -76,7 +75,7 @@ export default function JavierPage() {
           __html: serializeStructuredData(
             dentistStructuredData('dr-javier-beiza', {
               description: 'Más de 13 años de trayectoria clínica. Atención a pacientes con miedo dental, urgencias y exodoncias en Calama.',
-              image: `${SITE_URL}/brand/atencion-dental-cado-calama.webp`,
+              image: `${SITE_URL}/brand/atencion-miedo-cado-calama.webp`,
               knowsAbout: ['Urgencias dentales', 'Exodoncia', 'Atención de pacientes con miedo dental'],
               sameAs: ['https://web.facebook.com/profile.php?id=61576124521775'],
             }),
@@ -92,30 +91,46 @@ export default function JavierPage() {
         />
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2">
           <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
+            <div className="cado-hero-stagger-1 inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
               <Award className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
               <span>CADO Odontología · Atención con Acompañamiento Emocional en Calama</span>
             </div>
 
-            <h1 className="font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] sm:text-5xl lg:text-6xl text-balance">
+            <h1 className="cado-hero-stagger-2 font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] text-balance sm:text-5xl lg:text-6xl">
               Transformamos el miedo dental en{' '}
-              <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#A14B92]">
-                confianza
-              </em>
+              <span className="relative inline-block">
+                <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#A14B92]">
+                  confianza
+                </em>
+                <svg
+                  viewBox="0 0 220 14"
+                  fill="none"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-1.5 left-0 h-3 w-full text-[#A14B92]/60"
+                >
+                  <path
+                    d="M3 10.5C58 3.5 148 2.5 217 9.5"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    className="cado-brush-draw"
+                  />
+                </svg>
+              </span>
             </h1>
 
-            <p className="max-w-xl text-base leading-8 text-[#5C4E57] sm:text-lg">
+            <p className="cado-hero-stagger-3 max-w-xl text-base leading-8 text-[#5C4E57] sm:text-lg">
               Más que dientes, cuido personas. Transformo el miedo dental en confianza, acompañándote con paciencia, sin juicios y a tu propio ritmo para que vuelvas a sonreír con total tranquilidad. Cuento con más de 13 años de trayectoria clínica resolviendo exodoncias, diagnosticando y solucionando urgencias en Calama. Diseñamos este espacio para que recuperes tu salud oral a tu paso, con el control siempre en tus manos.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link href={TES_URL} className="btn-cado-primary material-button text-sm font-semibold">
+            <div className="cado-hero-stagger-4 flex flex-wrap items-center gap-3 pt-1">
+              <Link href={TES_URL} data-magnetic className="btn-cado-primary material-button text-sm font-semibold">
                 <Calendar className="h-4 w-4" aria-hidden="true" />
                 <span>1. Diseñar mi atención en Encuesta TES</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
 
-              <Link href={SAV_URL} className="btn-cado-secondary material-button text-sm font-semibold">
+              <Link href={SAV_URL} data-magnetic className="btn-cado-secondary material-button text-sm font-semibold">
                 2. Agendar SAV (Videollamada de 15 min)
               </Link>
             </div>
@@ -169,21 +184,27 @@ export default function JavierPage() {
           </div>
 
           <div className="flex items-center gap-3.5">
-            <div className="relative flex-1">
-              <div className="rounded-[2.4rem] border border-[#E2E7E7] bg-white p-3 shadow-[0_24px_60px_-28px_rgba(81,61,73,0.24)]">
+            <div className="relative flex-1 pb-12 sm:pb-10">
+              <div
+                data-parallax="14"
+                className="rounded-[2.4rem] border border-[#E2E7E7] bg-white p-3 shadow-[0_24px_60px_-28px_rgba(81,61,73,0.24)]"
+              >
                 <div className="overflow-hidden rounded-[1.8rem]">
                   <Image
-                    src="/brand/atencion-dental-cado-calama.webp"
-                    alt="El Dr. Javier Beiza conversando amablemente con un paciente en el box de CADO"
-                    width={800}
-                    height={650}
-                    sizes="(max-width: 1024px) 100vw, 45vw"
+                    src="/brand/atencion-miedo-cado-calama.webp"
+                    alt="El Dr. Javier Beiza conversa con cercanía y sin juicios con una paciente en CADO Calama"
+                    width={1024}
+                    height={576}
+                    sizes="(max-width: 1024px) 100vw, 48vw"
                     priority
-                    className="aspect-[4/3] w-full object-cover transition-transform duration-500 hover:scale-[1.02]"
+                    className="cado-hero-photo aspect-[16/9] w-full object-cover object-center transition-transform duration-500 hover:scale-[1.02]"
                   />
                 </div>
               </div>
-              <div className="cado-hero-note cado-float-slow material-card absolute -bottom-7 left-5 right-5 rounded-2xl p-4 sm:left-auto sm:right-5 sm:max-w-xs">
+              <div
+                data-parallax="-10"
+                className="cado-hero-note cado-float-slow cado-liquid-glass absolute -bottom-2 left-5 right-5 rounded-2xl p-4 sm:left-auto sm:right-5 sm:max-w-xs"
+              >
                 <strong className="block font-title text-xl font-semibold text-[#513D49]">
                   Dr. Javier Beiza Ayala
                 </strong>
@@ -220,7 +241,9 @@ export default function JavierPage() {
               <div
                 key={pillar.title}
                 data-reveal="scale"
-                className="cado-hover-card material-card group rounded-[2rem] p-7 sm:p-8"
+                data-tilt
+                data-spotlight
+                className="cado-hover-card cado-card-accent cado-spotlight-card material-card group overflow-hidden rounded-[2rem] p-7 sm:p-8"
               >
                 <div className="flex items-center justify-between">
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8EFF6] text-[#A14B92] transition-colors group-hover:bg-[#A14B92] group-hover:text-white">
@@ -245,20 +268,20 @@ export default function JavierPage() {
       {/* SECCIÓN TECNOLOGÍA DIGITAL Y BOX */}
       <section className="border-y border-[#E2E7E7] bg-[#F6F8F8]/58 px-6 py-20 sm:px-8">
         <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2">
-          <div data-reveal="blur" className="relative order-2 rounded-[2.2rem] border border-[#E2E7E7] bg-white p-3 shadow-lg lg:order-1">
+          <div data-reveal="clip" className="relative order-2 rounded-[2.2rem] border border-[#E2E7E7] bg-white p-3 shadow-lg lg:order-1">
             <Image
-              src="/brand/tecnologia-digital-cado-calama.webp"
-              alt="Tecnología digital CAD/CAM utilizada en la clínica CADO para impresiones y coronas de alta precisión"
-              width={700}
-              height={500}
-              sizes="(max-width: 1024px) 100vw, 45vw"
-              className="aspect-[4/3] w-full rounded-[1.6rem] object-cover"
+              src="/brand/diagnostico-digital-cado-calama.webp"
+              alt="El Dr. Javier Beiza explica un diagnóstico dental digital 3D CAD/CAM a un paciente en CADO Calama"
+              width={1024}
+              height={576}
+              sizes="(max-width: 1024px) 100vw, 48vw"
+              className="aspect-[16/9] w-full rounded-[1.6rem] object-cover object-center"
             />
           </div>
 
           <div data-reveal className="order-1 space-y-5 lg:order-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1 text-xs font-semibold text-[#8A3D7D] shadow-sm">
-              <Sparkles className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
+              <DentalToothMark className="h-3.5 w-3.5 text-[#A14B92]" />
               Odontología de Precisión
             </span>
             <h2 className="font-title text-3xl font-semibold text-[#513D49] sm:text-4xl text-balance">

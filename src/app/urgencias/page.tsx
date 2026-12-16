@@ -76,25 +76,44 @@ export default function UrgenciasPage() {
         />
         <div className="relative mx-auto flex max-w-5xl items-center justify-between gap-8">
           <div className="max-w-3xl space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-white px-3.5 py-1.5 text-xs font-bold text-[#9F2135] shadow-sm">
-              <span className="h-2 w-2 rounded-full bg-red-600 animate-pulse motion-reduce:animate-none" />
+            <div className="cado-hero-stagger-1 inline-flex items-center gap-2 rounded-full border border-red-200 bg-white px-3.5 py-1.5 text-xs font-bold text-[#9F2135] shadow-sm">
+              <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500/60 motion-reduce:animate-none" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" />
+              </span>
               <span>Asistencia Rápida y Triage de Urgencias · Calama</span>
             </div>
 
-            <h1 className="font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] sm:text-5xl lg:text-6xl text-balance">
+            <h1 className="cado-hero-stagger-2 font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] text-balance sm:text-5xl lg:text-6xl">
               ¿Dolor intenso o un{' '}
-              <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#9F2135]">
-                imprevisto dental
-              </em>{' '}
+              <span className="relative inline-block">
+                <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#9F2135]">
+                  imprevisto dental
+                </em>
+                <svg
+                  viewBox="0 0 280 14"
+                  fill="none"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-1.5 left-0 h-3 w-full text-[#9F2135]/50"
+                >
+                  <path
+                    d="M3 10.5C68 3.5 186 2.5 277 9.5"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    className="cado-brush-draw"
+                  />
+                </svg>
+              </span>{' '}
               hoy?
             </h1>
 
-            <p className="max-w-2xl text-base leading-8 text-[#5C4E57] sm:text-lg">
+            <p className="cado-hero-stagger-3 max-w-2xl text-base leading-8 text-[#5C4E57] sm:text-lg">
               Si presentas dolor agudo, hinchazón facial o un diente golpeado, comunícate con nosotros para coordinar la evaluación más oportuna en Calama o sigue las pautas de primeros auxilios mientras nos contactas.
             </p>
 
             {/* BOTONES DE UN TOQUE */}
-            <div className="flex flex-wrap gap-3.5 pt-2">
+            <div className="cado-hero-stagger-4 flex flex-wrap gap-3.5 pt-2">
               <UrgencyContactLink
                 channel="telefono"
                 href={`tel:+${CLINIC.phones[0].number}`}
@@ -143,7 +162,9 @@ export default function UrgenciasPage() {
               <div
                 key={item.title}
                 data-reveal="scale"
-                className="cado-hover-card material-card flex flex-col justify-between rounded-[2rem] p-6 sm:p-7"
+                data-tilt
+                data-spotlight
+                className="cado-hover-card cado-card-accent cado-spotlight-card material-card flex flex-col justify-between overflow-hidden rounded-[2rem] p-6 sm:p-7"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">

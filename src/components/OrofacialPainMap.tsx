@@ -18,6 +18,7 @@ interface PainZone {
   specialistHref: string;
   areaHref: string;
   areaLabel: string;
+  offersTes?: boolean;
   summary: string;
   signals: string[];
   cx: number;
@@ -61,7 +62,7 @@ const painZones: readonly PainZone[] = [
       'Evaluamos la dinámica completa de tu articulación temporomandibular para diseñar terapias conservadoras y planos oclusales de ajuste milimétrico.',
     signals: [
       'Chasquidos, crujidos o desvíos al abrir y cerrar la boca',
-      'Apretamiento nocturno o diurno asociado a estrés y turnos',
+      'Apriete nocturno o diurno asociado a estrés y turnos',
       'Desgaste dentario o dolor delante del oído al masticar',
     ],
     cx: 156,
@@ -95,10 +96,11 @@ const painZones: readonly PainZone[] = [
     shortLabel: 'Urgencia o temor',
     tag: 'Urgencias y Espacio Seguro',
     title: 'Dolor agudo hoy o ansiedad al visitar al dentista',
-    specialist: 'Dr. Javier Beiza Ayala · +13 años de trayectoria',
+    specialist: 'Dr. Javier Beiza Ayala · Cirujano Dentista',
     specialistHref: JAVIER_PROFILE,
     areaHref: '/urgencias',
     areaLabel: 'Ir a Urgencias o TES',
+    offersTes: true,
     summary:
       'Ya sea que necesites alivio inmediato por una urgencia o un acercamiento gradual sin juicios mediante Encuesta TES y videollamada SAV, caminamos a tu ritmo.',
     signals: [
@@ -115,6 +117,7 @@ const painZones: readonly PainZone[] = [
 
 export function OrofacialPainMap() {
   const [activeId, setActiveId] = useState<ZoneId>('atm');
+  const [hoveredId, setHoveredId] = useState<ZoneId | null>(null);
   const active = painZones.find((zone) => zone.id === activeId) ?? painZones[0];
 
   return (
@@ -175,38 +178,67 @@ export function OrofacialPainMap() {
                 role="img"
                 aria-label="Puntos interactivos de zonas de dolor orofacial: sienes, articulación mandibular ATM, dientes y urgencias"
               >
-                {/* Líneas conectoras y nodos interactivos calibrados */}
+                {/* Trazados Bezier animados y nodos interactivos calibrados */}
                 {painZones.map((zone) => {
                   const isActive = zone.id === active.id;
+                  const isHovered = zone.id === hoveredId;
+                  const midX = Math.round((zone.cx + zone.labelX) / 2);
+                  const pathD = `M ${zone.cx} ${zone.cy} Q ${midX} ${zone.cy} ${zone.labelX - 10} ${zone.labelY}`;
                   return (
-                    <g key={zone.id}>
-                      <line
-                        x1={zone.cx}
-                        y1={zone.cy}
-                        x2={zone.labelX - 8}
-                        y2={zone.labelY}
-                        stroke={isActive ? '#A14B92' : '#9B8F98'}
-                        strokeWidth={isActive ? '1.8' : '1.15'}
-                        strokeDasharray={isActive ? undefined : '3 3'}
+                    <g
+                      key={zone.id}
+                      onMouseEnter={() => setHoveredId(zone.id)}
+                      onMouseLeave={() => setHoveredId((prev) => (prev === zone.id ? null : prev))}
+                    >
+                      <path
+                        key={isActive ? `${zone.id}-active` : `${zone.id}-idle`}
+                        d={pathD}
+                        fill="none"
+                        stroke={isActive ? '#A14B92' : isHovered ? '#8A3D7D' : '#9B8F98'}
+                        strokeWidth={isActive ? '2.1' : isHovered ? '1.5' : '1.15'}
+                        strokeDasharray={isActive ? undefined : '3 4'}
+                        strokeLinecap="round"
+                        className={isActive ? 'cado-draw-path' : 'transition-colors duration-200'}
                       />
                       {isActive && (
-                        <circle
-                          cx={zone.cx}
-                          cy={zone.cy}
-                          r="18"
-                          fill="#A14B92"
-                          fillOpacity="0.18"
-                          className="animate-pulse motion-reduce:animate-none"
-                        />
+                        <>
+                          <circle
+                            cx={zone.cx}
+                            cy={zone.cy}
+                            r="11"
+                            fill="none"
+                            stroke="#A14B92"
+                            strokeWidth="1.5"
+                            className="cado-sonar-ring pointer-events-none"
+                          />
+                          <circle
+                            cx={zone.cx}
+                            cy={zone.cy}
+                            r="11"
+                            fill="none"
+                            stroke="#A14B92"
+                            strokeWidth="1.2"
+                            style={{ animationDelay: '1.1s' }}
+                            className="cado-sonar-ring pointer-events-none"
+                          />
+                          <circle
+                            cx={zone.cx}
+                            cy={zone.cy}
+                            r="16"
+                            fill="#A14B92"
+                            fillOpacity="0.14"
+                            className="pointer-events-none"
+                          />
+                        </>
                       )}
                       <circle
                         cx={zone.cx}
                         cy={zone.cy}
-                        r={isActive ? '8.5' : '6.5'}
+                        r={isActive ? '8.5' : isHovered ? '7.5' : '6.5'}
                         fill={isActive ? '#A14B92' : '#FFFFFF'}
                         stroke="#A14B92"
                         strokeWidth="2.4"
-                        className="cursor-pointer transition-all"
+                        className="cursor-pointer transition-all duration-200"
                         onClick={() => setActiveId(zone.id)}
                       />
                       {isActive && (
@@ -215,8 +247,8 @@ export function OrofacialPainMap() {
                       <text
                         x={zone.labelX}
                         y={zone.labelY + 4}
-                        className="cursor-pointer text-[13px] font-bold"
-                        fill={isActive ? '#8A3D7D' : '#513D49'}
+                        className="cursor-pointer text-[13px] font-bold transition-colors"
+                        fill={isActive ? '#8A3D7D' : isHovered ? '#A14B92' : '#513D49'}
                         onClick={() => setActiveId(zone.id)}
                       >
                         {zone.shortLabel}
@@ -259,7 +291,8 @@ export function OrofacialPainMap() {
             role="tabpanel"
             id={`pain-zone-panel-${active.id}`}
             aria-labelledby={`pain-zone-tab-${active.id}`}
-            className="cado-flow-enter cado-card-glass flex flex-col justify-between rounded-[2.4rem] p-7 sm:p-10"
+            data-spotlight
+            className="cado-flow-enter cado-spotlight-card cado-card-glass flex flex-col justify-between rounded-[2.4rem] p-7 sm:p-10"
           >
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -313,9 +346,11 @@ export function OrofacialPainMap() {
                   <span>{active.areaLabel}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
-                <Link href={TES_URL} className="btn-cado-secondary material-button text-sm font-semibold">
-                  <span>Comenzar con Encuesta TES</span>
-                </Link>
+                {active.offersTes && (
+                  <Link href={TES_URL} className="btn-cado-secondary material-button text-sm font-semibold">
+                    <span>Comenzar con Encuesta TES</span>
+                  </Link>
+                )}
               </div>
               <p className="flex items-center gap-1.5 text-xs text-[#5C4E57]">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-[#A14B92]" aria-hidden="true" />

@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { ArrowRight, BookOpen, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen } from 'lucide-react';
 import { GuideLibrary, type GuideItem } from '@/components/GuideLibrary';
-import { BrandRhythmPills } from '@/components/BrandPills';
+import { BrandRhythmPills, DentalToothMark } from '@/components/BrandPills';
+import { ScrollReveal } from '@/components/ScrollReveal';
 import { guideFileName, readGuides, renderGuide } from '@/lib/guides';
 
 async function loadInitialGuides(): Promise<GuideItem[] | undefined> {
@@ -21,7 +22,8 @@ async function loadInitialGuides(): Promise<GuideItem[] | undefined> {
 export default async function RecursosPage() {
   const initialGuides = await loadInitialGuides();
   return (
-    <div className="cado-dental-canvas min-h-[70vh] text-[#513D49]">
+    <div id="cado-recursos" className="cado-dental-canvas min-h-[70vh] text-[#513D49]">
+      <ScrollReveal rootId="cado-recursos" />
       {/* Cabecera unificada A+C */}
       <section className="relative overflow-hidden border-b border-[#E2E7E7] bg-[#F6F8F8]/62 px-6 py-14 sm:px-8 sm:py-20">
         <div
@@ -30,17 +32,33 @@ export default async function RecursosPage() {
         />
         <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-8">
           <div className="max-w-2xl space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
-              <Sparkles className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
+            <div className="cado-hero-stagger-1 inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
+              <DentalToothMark className="h-4 w-4 text-[#A14B92]" />
               <span>Biblioteca Pública de Guías Clínicas PDF</span>
             </div>
-            <h1 className="font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] sm:text-5xl lg:text-6xl">
+            <h1 className="cado-hero-stagger-2 font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] sm:text-5xl lg:text-6xl">
               Información adicional para{' '}
-              <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#A14B92]">
-                acompañarte
-              </em>
+              <span className="relative inline-block">
+                <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#A14B92]">
+                  acompañarte
+                </em>
+                <svg
+                  viewBox="0 0 260 14"
+                  fill="none"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-1.5 left-0 h-3 w-full text-[#A14B92]/60"
+                >
+                  <path
+                    d="M3 10.5C68 3.5 174 2.5 257 9.5"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    className="cado-brush-draw"
+                  />
+                </svg>
+              </span>
             </h1>
-            <p className="text-sm leading-8 text-[#5C4E57] sm:text-base">
+            <p className="cado-hero-stagger-3 text-sm leading-8 text-[#5C4E57] sm:text-base">
               Descarga gratuitamente nuestras guías clínicas en formato PDF optimizadas para lectura en celular y computador sobre cuidados postoperatorios, manejo de urgencias y preparación sin ansiedad.
             </p>
           </div>

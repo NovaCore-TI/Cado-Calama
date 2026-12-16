@@ -4,10 +4,11 @@ import { ClinicalPage } from '@/components/ClinicalPage';
 export const metadata = publicMetadata({ path: '/endodoncia-calama', title: 'Endodoncia y tratamientos de conducto en Calama', description: 'Evaluación y tratamiento del dolor dental y tejido pulpar en CADO Calama. Endodoncia orientada a preservar tus dientes naturales.' });
 export default function Page() {
   return <ClinicalPage
-    title="Endodoncia y dolor dental complejo en Calama"
-    eyebrow="Preservación dental"
-    intro="Tratamiento especializado del tejido pulpar infectado o inflamado para abordar las infecciones internas del diente y conservar tus piezas naturales."
-    image="/brand/tecnologia-digital-cado-calama.webp"
+    title="Endodoncia Mecanizada y dolor dental complejo en Calama"
+    eyebrow="Endodoncia Mecanizada · Preservación dental"
+    intro="Tratamiento mecanizado del tejido pulpar infectado o inflamado para abordar las infecciones internas del diente con mayor agilidad, precisión y conservar tus piezas naturales."
+    image="/brand/endodoncia-mecanizada-cado-calama.webp"
+    imageAlt="Modelo anatómico de conductos radiculares y radiografía panorámica para endodoncia mecanizada en CADO Calama"
     specialist={{ name: 'Dr. Óscar Albanés Hidalgo', role: 'Especialista en Endodoncia · Registro SIS', href: '/equipo/dr-oscar-albanes-hidalgo' }}
     whatsappTopic="un tratamiento de Endodoncia"
     sections={[

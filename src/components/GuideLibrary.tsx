@@ -150,7 +150,7 @@ export function GuideLibrary({ admin = false, doctorId, initialGuides }: { admin
     </div>}
     {guides.length > 0 && filteredGuides.length === 0 && <p className="rounded-3xl border border-[#E2E7E7] bg-white p-7 text-sm">No hay guías que coincidan con la búsqueda.</p>}
     <div className="grid gap-6 md:grid-cols-3">
-      {pager.visible.map(guide => <article key={guide.id} className="material-card flex min-w-0 flex-col justify-between rounded-3xl bg-white p-7">
+      {pager.visible.map(guide => <article key={guide.id} data-spotlight={!admin || undefined} className={`material-card flex min-w-0 flex-col justify-between overflow-hidden rounded-3xl bg-white p-7 ${admin ? "" : "cado-hover-card cado-card-accent cado-spotlight-card"}`}>
         <div>
           <div className="mb-6 flex flex-wrap items-center justify-between gap-2"><FileText className="h-8 w-8 text-[#A14B92]" aria-hidden="true" /><span className="rounded-full bg-[#F8EFF6] px-3 py-1 text-xs font-semibold text-[#8A3D7D]">{guide.categoria}</span></div>
           <h2 className="font-title text-2xl font-semibold leading-snug">{guide.titulo}</h2>

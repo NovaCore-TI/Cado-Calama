@@ -47,26 +47,45 @@ export function FaqDirectory({ items }: { items: FaqItem[] }) {
           aria-hidden="true"
         />
         <div className="relative mx-auto max-w-4xl space-y-6 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
+          <div className="cado-hero-stagger-1 inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
             <HelpCircle className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
             <span>Claridad y Confianza Bioética</span>
           </div>
 
-          <div className="space-y-1">
+          <div className="cado-hero-stagger-2 space-y-1">
             <span className="font-script block text-2xl text-[#A14B92] sm:text-3xl">
               Despeja tus Dudas
             </span>
             <h1 className="font-title text-4xl font-semibold leading-tight text-[#513D49] sm:text-5xl lg:text-6xl">
-              Preguntas Frecuentes
+              Preguntas{' '}
+              <span className="relative inline-block">
+                <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#A14B92]">
+                  Frecuentes
+                </em>
+                <svg
+                  viewBox="0 0 240 14"
+                  fill="none"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-1.5 left-0 h-3 w-full text-[#A14B92]/60"
+                >
+                  <path
+                    d="M3 10.5C64 3.5 162 2.5 237 9.5"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    className="cado-brush-draw"
+                  />
+                </svg>
+              </span>
             </h1>
           </div>
 
-          <p className="mx-auto max-w-2xl text-sm leading-7 text-[#5C4E57] sm:text-base">
+          <p className="cado-hero-stagger-3 mx-auto max-w-2xl text-sm leading-7 text-[#5C4E57] sm:text-base">
             Respuestas transparentes sobre dolor, fobia dental, horarios vespertinos, anestesia y privacidad de tus datos en Calama.
           </p>
 
           {/* 2. BUSCADOR INTERACTIVO EN TIEMPO REAL */}
-          <div className="relative mx-auto max-w-2xl pt-2 font-sans">
+          <div className="cado-hero-stagger-4 relative mx-auto max-w-2xl pt-2 font-sans">
             <Search className="pointer-events-none absolute left-4 top-1/2 mt-1 h-5 w-5 -translate-y-1/2 text-[#766C75]" aria-hidden="true" />
             <input
               ref={searchInput}
