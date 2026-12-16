@@ -18,7 +18,7 @@ const PERFIL_INSTITUCIONAL = {
   },
   canalesContacto: {
     telefono: "+" + CLINIC.phones[0].number,
-    whatsappUrl: whatsappUrl(),
+    whatsappUrl: whatsappUrl('Hola equipo de CADO Calama, les escribo desde la web porque me gustaría coordinar una evaluación.'),
     email: CLINIC.email,
     horarioPresencialReferencia:
       "Consultas presenciales coordinadas y urgencias.",

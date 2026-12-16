@@ -48,7 +48,10 @@ export function GuideLibrary({ admin = false, doctorId, initialGuides }: { admin
   }, [admin, doctorId, editing]);
   const filteredGuides = guides.filter(guide => matchesSearchTerms([guide.titulo, guide.categoria, guide.descripcion], query));
   const pager = usePagedList(filteredGuides, GUIDES_PAGE_SIZE);
-  useLiveUpdates({ scope: admin ? 'staff' : 'public', resources: ['guides'], skipInitialConnect: initialGuides !== undefined }, () => setReload(value => value + 1));
+  useLiveUpdates(
+    { scope: admin ? 'staff' : 'public', resources: ['guides'], skipInitialConnect: initialGuides !== undefined, deferIdle: !admin && initialGuides !== undefined },
+    () => setReload(value => value + 1),
+  );
   useEffect(() => {
     if (reload === 0 && initialGuides !== undefined) return;
     const controller = new AbortController();
@@ -158,7 +161,12 @@ export function GuideLibrary({ admin = false, doctorId, initialGuides }: { admin
           <p className="text-xs text-[#665D66]">{guide.pages} {guide.pages === 1 ? "página" : "páginas"} · {(guide.bytes / 1024).toFixed(1)} KB · PDF</p>
           <button onClick={() => setSelected(guide)} className="text-sm font-semibold text-[#8A3D7D] underline">Previsualizar guía<span className="sr-only">: {guide.titulo}</span></button>
           <button disabled={!!busy} onClick={() => void download(guide)} className="btn-cado-primary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-60"><Download size={16} />{busy === guide.id ? "Procesando…" : "Descargar guía PDF"}</button>
-          {admin && <button type="button" disabled={!!busy} onClick={() => { setMessage(""); setEditingDraft(null); setEditing(guide); }} className="btn-cado-secondary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-60"><Pencil size={14} aria-hidden="true" />Editar texto<span className="sr-only">: {guide.titulo}</span></button>}
+          {admin && <button type="button" disabled={!!busy} onClick={() => {
+            setMessage("");
+            const matchingDraft = savedDraft && savedDraft.guideId === guide.id ? savedDraft : null;
+            setEditingDraft(matchingDraft);
+            setEditing(guide);
+          }} className="btn-cado-secondary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-60"><Pencil size={14} aria-hidden="true" />Editar texto<span className="sr-only">: {guide.titulo}</span></button>}
           {admin && <button disabled={!!busy} onClick={() => setPendingToggle(guide)} className="btn-cado-secondary w-full rounded-xl px-4 py-3 text-xs font-semibold disabled:opacity-60">{guide.activo ? "Retirar publicación" : "Revisar y publicar"}</button>}
         </div>
       </article>)}

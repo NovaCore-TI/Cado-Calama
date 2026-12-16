@@ -27,12 +27,61 @@ export function ScrollReveal({ rootId }: { rootId: string }) {
           observer.unobserve(target);
         }
       }
-    }, { threshold: 0, rootMargin: "0px 0px -24px 0px" });
+    }, { threshold: 0, rootMargin: "0px 0px 90px 0px" });
 
     targets.forEach(target => observer.observe(target));
+
+    // Progressive 3D micro-tilt for desktop pointer devices only (cached rect + rAF to avoid layout thrashing)
+    const cleanups: (() => void)[] = [];
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    if (finePointer.matches) {
+      root.querySelectorAll<HTMLElement>("[data-tilt]").forEach((card) => {
+        let cachedRect: DOMRect | null = null;
+        let tiltFrame = 0;
+        let pointerX = 0;
+        let pointerY = 0;
+        const applyTilt = () => {
+          tiltFrame = 0;
+          const rect = cachedRect ?? card.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          const x = Math.max(-0.5, Math.min(0.5, (pointerX - rect.left) / rect.width - 0.5));
+          const y = Math.max(-0.5, Math.min(0.5, (pointerY - rect.top) / rect.height - 0.5));
+          card.style.transform = `perspective(960px) rotateX(${(-y * 5).toFixed(2)}deg) rotateY(${(x * 5).toFixed(2)}deg) translateY(-4px)`;
+        };
+        const onEnter = () => {
+          cachedRect = card.getBoundingClientRect();
+        };
+        const onMove = (event: MouseEvent) => {
+          pointerX = event.clientX;
+          pointerY = event.clientY;
+          if (!tiltFrame) tiltFrame = window.requestAnimationFrame(applyTilt);
+        };
+        const onLeave = () => {
+          cachedRect = null;
+          if (tiltFrame) {
+            window.cancelAnimationFrame(tiltFrame);
+            tiltFrame = 0;
+          }
+          card.style.transform = "";
+        };
+        card.addEventListener("mouseenter", onEnter, { passive: true });
+        card.addEventListener("mousemove", onMove, { passive: true });
+        card.addEventListener("mouseleave", onLeave);
+        cleanups.push(() => {
+          if (tiltFrame) window.cancelAnimationFrame(tiltFrame);
+          card.removeEventListener("mouseenter", onEnter);
+          card.removeEventListener("mousemove", onMove);
+          card.removeEventListener("mouseleave", onLeave);
+          card.style.transform = "";
+        });
+      });
+    }
+
     const settle = () => {
       observer.disconnect();
       targets.forEach(target => { delete target.dataset.revealState; });
+      cleanups.forEach(fn => fn());
+      cleanups.length = 0;
     };
     const revealFocused = (event: FocusEvent) => {
       if (!(event.target instanceof Element)) return;

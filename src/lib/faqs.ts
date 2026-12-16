@@ -22,7 +22,9 @@ export async function getPublicFaqs(): Promise<{ items: FaqItem[]; source: strin
   const { data, error } = await supabase.from('preguntas_frecuentes')
     .select('id,categoria,pregunta,respuesta')
     .eq('activo', true)
-    .order('orden', { ascending: true });
+    .order('orden', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(200);
   if (error || !data) return { items: DEFAULT_FAQS, source: 'backend_filtered' };
   return {
     source: 'supabase',

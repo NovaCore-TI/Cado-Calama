@@ -128,7 +128,7 @@ export function BookingConfirmation({
       <div className="pt-2">
         <a
           href={whatsappUrl(
-            `Hola ${CLINIC.phones[0].name}, acabo de agendar la orientación telemática ${appointment.id} para el día ${appointment.date} a las ${appointment.time} hrs.`,
+            `Hola ${CLINIC.phones[0].name}, acabo de reservar mi Sesión de Acercamiento Virtual (SAV) código ${appointment.id} para el ${appointment.date} a las ${appointment.time} hrs. ¡Muchas gracias!`,
           )}
           target="_blank"
           rel="noopener noreferrer"

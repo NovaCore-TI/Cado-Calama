@@ -13,7 +13,7 @@ export async function GET() {
       telefonoDirecto: `+${primary.number}`,
       telHref: `tel:+${primary.number}`,
       whatsappPrioritario: whatsappUrl(
-        'Hola Dr. Beiza, tengo una urgencia dental en Calama y necesito consultar disponibilidad.',
+        'Hola Dr. Javier Beiza, le escribo desde la sección de Urgencias de CADO Calama. Presento una molestia dental aguda y necesito consultar disponibilidad.',
         primary.number,
       ),
       direccionClinica: CLINIC.address,

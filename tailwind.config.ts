@@ -12,6 +12,8 @@ const config: Config = {
         cado: {
           purple: "#A14B92",          // Color Primario (20%)
           "purple-hover": "#8C3C7E",
+          "purple-text": "#8A3D7D",
+          "purple-soft": "#F8EFF6",
           silver: "#B3BFBF",          // Color Secundario Gris Cromo (15%)
           "silver-light": "#F6F8F8",
           "silver-border": "#E2E7E7",
@@ -19,7 +21,8 @@ const config: Config = {
           "dark-hover": "#412E3B",
           white: "#FFFFFF",           // Blanco predominante (60%)
           text: "#333333",
-          muted: "#666666",
+          body: "#5C4E57",
+          muted: "#665D66",
           accent: "#A14B92",
           emerald: "#10B981",
           amber: "#F59E0B",

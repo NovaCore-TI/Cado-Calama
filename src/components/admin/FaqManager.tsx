@@ -6,6 +6,7 @@ import { ConfirmDialog, type ConfirmDialogState } from '@/components/ConfirmDial
 import { matchesSearchTerms } from '@/lib/text-search';
 import { usePagedList } from '@/hooks/usePagedList';
 import { ListPagerFooter, ListSearch } from './ListPager';
+import { useLiveUpdates } from '@/hooks/useLiveUpdates';
 import {
   clearAutosaveDraft,
   formatAutosaveTime,
@@ -99,14 +100,15 @@ export default function FaqManager({ doctorId }: { doctorId?: string }) {
     };
   }, [persistDraftNow]);
 
-  const loadFaqs = useCallback(async () => {
+  const loadFaqs = useCallback(async (signal?: AbortSignal) => {
     setError('');
     try {
-      const response = await fetch('/api/faq?admin=1', { cache: 'no-store' });
+      const response = await fetch('/api/faq?admin=1', { cache: 'no-store', signal });
       const result = await response.json();
       if (!response.ok || !result.ok) {
         throw new Error(result.error || 'No se pudieron cargar las preguntas frecuentes.');
       }
+      if (signal?.aborted) return;
       const list = (result.data || []) as AdminFaqRow[];
       setItems(list);
       if (editingIdRef.current === null) {
@@ -114,14 +116,20 @@ export default function FaqManager({ doctorId }: { doctorId?: string }) {
         setOrden(nextOrder);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudieron cargar las preguntas frecuentes.');
+      if (!signal?.aborted) {
+        setError(err instanceof Error ? err.message : 'No se pudieron cargar las preguntas frecuentes.');
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
+  useLiveUpdates({ scope: 'public', resources: ['faq'], skipInitialConnect: true }, () => loadFaqs());
+
   useEffect(() => {
-    void loadFaqs();
+    const controller = new AbortController();
+    void loadFaqs(controller.signal);
+    return () => controller.abort();
   }, [loadFaqs]);
 
   function resetForm(nextItems: AdminFaqRow[] = items, clearDraft = true) {

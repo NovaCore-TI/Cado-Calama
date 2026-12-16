@@ -139,7 +139,7 @@ export function GuideEditor({ guide, categories, doctorId, initialDraft, onClose
   }
 
   return (
-    <Modal labelledBy="guide-editor-title" onClose={handleRequestClose}>
+    <Modal labelledBy="guide-editor-title" onClose={handleRequestClose} closeOnBackdrop={false}>
       <form noValidate onSubmit={submit} aria-busy={saving} className="max-h-[92vh] w-full max-w-2xl space-y-5 overflow-y-auto rounded-3xl bg-white p-6 sm:p-8">
         <div className="flex items-start justify-between gap-3">
           <div>

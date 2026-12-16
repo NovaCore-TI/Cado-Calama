@@ -92,3 +92,56 @@ test('Crear o editar guías exige sesión de doctor', async () => {
   assert.equal((await route.POST(send('POST', valid))).status, 401);
   assert.equal((await route.PUT(send('PUT', { ...valid, id: 'g1' }))).status, 401);
 });
+
+test('Modal ignora soltar selección fuera del cuadro y closeOnBackdrop=false protege editores de texto', () => {
+  const { Modal } = loadTs('src/components/Modal.tsx', {
+    react: {
+      useRef: (initial) => ({ current: initial }),
+      useEffect() {},
+    },
+  });
+  let closed = 0;
+  const dialog = Modal({ labelledBy: 't', onClose: () => { closed++; }, children: 'contenido' });
+  const backdrop = dialog.props.children;
+  const fakeBackdrop = {};
+  const fakeTextarea = {};
+
+  // Arrastrar texto desde dentro hacia afuera (mousedown en textarea, click en backdrop): NO debe cerrar.
+  backdrop.props.onMouseDown({ target: fakeTextarea, currentTarget: fakeBackdrop });
+  backdrop.props.onClick({ target: fakeBackdrop, currentTarget: fakeBackdrop });
+  assert.equal(closed, 0, 'soltar el clic afuera al seleccionar texto nunca debe cerrar el modal');
+
+  // Clic genuino en el backdrop cuando closeOnBackdrop=true sí cierra.
+  backdrop.props.onMouseDown({ target: fakeBackdrop, currentTarget: fakeBackdrop });
+  backdrop.props.onClick({ target: fakeBackdrop, currentTarget: fakeBackdrop });
+  assert.equal(closed, 1);
+
+  // Con closeOnBackdrop=false (usado en GuideEditor y edición de testimonios), ni siquiera un clic directo cierra.
+  const lockedDialog = Modal({ labelledBy: 't', onClose: () => { closed++; }, closeOnBackdrop: false, children: 'editor' });
+  const lockedBackdrop = lockedDialog.props.children;
+  lockedBackdrop.props.onMouseDown({ target: fakeBackdrop, currentTarget: fakeBackdrop });
+  lockedBackdrop.props.onClick({ target: fakeBackdrop, currentTarget: fakeBackdrop });
+  assert.equal(closed, 1, 'closeOnBackdrop=false impide cierres accidentales al hacer clic afuera');
+});
+
+test('GuideEditor bloquea el cierre por clic fuera del modal para no perder texto editado', () => {
+  let receivedModalProps = null;
+  const values = []; let cursor = 0;
+  const react = {
+    useState(initial) {
+      const idx = cursor++;
+      if (!(idx in values)) values[idx] = typeof initial === 'function' ? initial() : initial;
+      return [values[idx], (next) => { values[idx] = typeof next === 'function' ? next(values[idx]) : next; }];
+    },
+    useRef(initial) { const idx = cursor++; return values[idx] ??= { current: initial }; },
+    useCallback: (fn) => fn,
+    useEffect() {},
+  };
+  const { GuideEditor } = loadTs('src/components/GuideEditor.tsx', {
+    react,
+    './Modal': { Modal: (props) => { receivedModalProps = props; return null; } },
+  });
+  const element = GuideEditor({ guide: null, categories: [], onClose() {}, onSaved() {} });
+  element.type(element.props);
+  assert.equal(receivedModalProps.closeOnBackdrop, false);
+});

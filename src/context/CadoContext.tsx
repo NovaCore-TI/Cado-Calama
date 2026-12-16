@@ -97,6 +97,7 @@ export interface CadoContextType {
   // Supabase Status
   supabaseStatus: SupabaseStatus;
   refreshSupabaseData: () => Promise<void>;
+  refreshAvailability: () => Promise<void>;
 
   // Appointments
   appointments: Appointment[];
@@ -141,7 +142,10 @@ export interface CadoContextType {
 
   // Doctor Availability & Blocked Days
   availableSlots: string[];
-  toggleSlotAvailability: (slot: string) => Promise<boolean>;
+  toggleSlotAvailability: (
+    slot: string,
+    options?: { skipRefresh?: boolean },
+  ) => Promise<boolean>;
   blockedDates: string[];
   addBlockedDate: (date: string, reason?: string) => Promise<boolean>;
   removeBlockedDate: (date: string) => Promise<boolean>;
@@ -273,6 +277,8 @@ export function CadoProvider({
   const activeDoctor = useRef<string | null>(null);
   const activeAuthUser = useRef<string | null>(null);
   const lastSyncedDoctor = useRef<string | null>(null);
+  const availableSlotsRef = useRef<string[]>(availableSlots);
+  availableSlotsRef.current = availableSlots;
   const mapArticle = (r: Partial<ArticleRow> & Record<string, unknown>, admin: boolean): BlogPost => ({
     id: String(r.id),
     title: String(r.titulo),
@@ -501,15 +507,21 @@ export function CadoProvider({
   }, [clearPrivate, refreshAvailability]);
   const currentPath =
     pathname ?? (typeof window !== "undefined" ? window.location.pathname : "");
+  const isBookingPath = currentPath.startsWith("/agendar");
   const needsPublicRealtime =
     currentPath.startsWith("/admin") ||
-    currentPath.startsWith("/agendar") ||
+    isBookingPath ||
     currentPath === "";
   const publicRealtime = useLiveUpdates(
-    { resources: ['availability', 'blog'], pollMs: 15_000, enabled: needsPublicRealtime },
+    {
+      resources: isBookingPath ? ['availability'] : ['availability', 'blog'],
+      pollMs: 15_000,
+      enabled: needsPublicRealtime,
+      skipInitialConnect: isBookingPath,
+    },
     async (resource, reason) => {
       if (reason === 'change') setLastRealtimeEvent(new Date().toISOString());
-      if (resource === 'availability' || reason === 'poll') await refreshAvailability();
+      if (resource === 'availability' || reason === 'poll' || isBookingPath) await refreshAvailability();
       else if (resource === 'blog') await refreshBlog();
       // Al conectarse el canal público (o volver a la pestaña con sesión activa, donde privateRealtime
       // ya recarga el panel completo) solo se recarga lo que este canal vigila.
@@ -734,9 +746,10 @@ export function CadoProvider({
     setActiveComfortProfile(defaultComfort);
     // A public booking can belong to a different doctor. Only the private API
     // may populate the professional appointment collection.
-    void refreshSupabaseData();
+    if (authorized.current) void refreshSupabaseData();
+    else void refreshAvailability();
     return app;
-  }, [refreshSupabaseData]);
+  }, [refreshSupabaseData, refreshAvailability]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 6000);
@@ -834,19 +847,25 @@ export function CadoProvider({
     }, async () => {
       await Promise.all([refreshAppointments(true), refreshAvailability()]);
     });
-  const toggleSlotAvailability = (slot: string) =>
+  const toggleSlotAvailability: CadoContextType["toggleSlotAvailability"] = (slot, options) =>
     mutate(async () => {
       const [fecha, horaInicio] = slot.split("|");
+      const wasAvailable = availableSlotsRef.current.includes(slot);
       await api("/api/bloques", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fecha,
           horaInicio,
-          estado: availableSlots.includes(slot) ? "Bloqueado" : "Disponible",
+          estado: wasAvailable ? "Bloqueado" : "Disponible",
         }),
       });
-    }, refreshAvailability);
+      const nextSlots = wasAvailable
+        ? availableSlotsRef.current.filter((item) => item !== slot)
+        : [...availableSlotsRef.current, slot].sort();
+      availableSlotsRef.current = nextSlots;
+      setAvailableSlots(nextSlots);
+    }, options?.skipRefresh ? async () => {} : refreshAvailability);
   const addBlockedDate = (date: string) =>
     mutate(async () => {
       await api("/api/bloques", {
@@ -921,6 +940,7 @@ export function CadoProvider({
       value={{
         supabaseStatus,
         refreshSupabaseData,
+        refreshAvailability,
         appointments,
         appointmentsError,
         appointmentsLoading,

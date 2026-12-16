@@ -37,13 +37,14 @@ export function RescheduleCalendar({
 }) {
   const headingId = useId();
   const dates = [...new Set(slots.map(slot => slot.fecha))].sort();
+  const dateSet = new Set(dates);
   const [chosenDate, setChosenDate] = useState("");
   const [chosenMonth, setChosenMonth] = useState("");
   const selected = slots.find(slot => slot.slotKey === value);
   const firstMonth = dates[0]?.slice(0, 7) || "";
   const lastMonth = dates.at(-1)?.slice(0, 7) || "";
   const month = chosenMonth >= firstMonth && chosenMonth <= lastMonth ? chosenMonth : selected?.fecha.slice(0, 7) || firstMonth;
-  const activeDate = dates.includes(chosenDate) && chosenDate.startsWith(month) ? chosenDate
+  const activeDate = dateSet.has(chosenDate) && chosenDate.startsWith(month) ? chosenDate
     : selected?.fecha.startsWith(month) ? selected.fecha : dates.find(date => date.startsWith(month)) || "";
   const hours = slots.filter(slot => slot.fecha === activeDate).sort((a, b) => a.hora.localeCompare(b.hora));
   const inactive = disabled || loading;
@@ -83,7 +84,7 @@ export function RescheduleCalendar({
           {Array.from({ length: offset }, (_, i) => <span key={`blank-${i}`} aria-hidden="true" />)}
           {Array.from({ length: days }, (_, i) => {
             const date = `${month}-${String(i + 1).padStart(2, "0")}`;
-            const available = dates.includes(date);
+            const available = dateSet.has(date);
             const current = date === activeDate;
             return <button key={date} type="button" disabled={inactive || !available} aria-pressed={current && available}
               aria-label={`${appointmentDateLabel(date)}${available ? ", con horarios disponibles" : ", sin horarios disponibles"}`}

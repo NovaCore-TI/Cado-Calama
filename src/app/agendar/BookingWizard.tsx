@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { formatChileanPhone, validContactEmail, validContactName, validContactPhone } from '@/lib/booking-validation';
 import Link from 'next/link';
 import {
@@ -44,13 +44,27 @@ function rememberBookingAttempt(attempt: string | null) {
   } catch { /* The in-memory attempt also supports retries. */ }
 }
 
+async function fetchWithTimeout(input: string, init: RequestInit, timeoutMs: number, externalSignal?: AbortSignal) {
+  const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  }
+}
+
 async function recoverBooking(attempt: string, signal?: AbortSignal): Promise<BookingResult | null> {
-  const timeout = AbortSignal.timeout(8_000);
-  const response = await fetch('/api/orientaciones', {
+  const response = await fetchWithTimeout('/api/orientaciones', {
     cache: 'no-store',
     headers: { 'x-booking-attempt': attempt },
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-  });
+  }, 8_000, signal);
   if (!response.ok) return null;
   const result = await response.json();
   return result.ok ? result.data : null;
@@ -115,7 +129,7 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
   const {
     availableSlots,
     supabaseStatus,
-    refreshSupabaseData,
+    refreshAvailability,
     blockedDates,
     addAppointment,
     activeComfortProfile,
@@ -223,17 +237,18 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
     } : previous);
     return result.data.estado_sync === 'Sincronizado';
   }, [managementSecret]);
-  useLiveUpdates({ resources: ['availability'], enabled: currentStep === 4 && Boolean(managementSecret), pollMs: 15_000 }, async () => { await refreshConfirmation(); });
+  useLiveUpdates({ resources: ['availability'], enabled: currentStep === 4 && Boolean(managementSecret), pollMs: 15_000, skipInitialConnect: true }, async () => { await refreshConfirmation(); });
 
   useEffect(() => {
     if (!managementSecret || currentStep !== 4) return;
+    if (calendarStatus === 'Sincronizado' || createdAppointment?.status !== 'Programada') return;
     let active = true;
     const timer = setInterval(async () => {
       try { if (active && await refreshConfirmation()) clearInterval(timer); } catch {}
-    },2000);
-    const timeout=setTimeout(()=>clearInterval(timer),60000);
-    return()=>{active=false;clearInterval(timer);clearTimeout(timeout);};
-  },[managementSecret,currentStep,refreshConfirmation]);
+    }, 2000);
+    const timeout = setTimeout(() => clearInterval(timer), 60000);
+    return () => { active = false; clearInterval(timer); clearTimeout(timeout); };
+  }, [managementSecret, currentStep, calendarStatus, createdAppointment?.status, refreshConfirmation]);
 
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(currentStep);
@@ -244,23 +259,33 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
     stepHeading.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [currentStep]);
 
-  const calendarSlots: RescheduleSlot[] = availableSlots
-    .map((slotKey) => {
-      const [fecha, hora] = slotKey.split('|');
-      return { fecha, hora, slotKey };
-    })
-    .filter(
-      (item) =>
-        item.fecha >= today &&
-        !blockedDates.includes(item.fecha) &&
-        /^\d{2}:\d{2}$/.test(item.hora),
-    )
-    .sort((a, b) => a.slotKey.localeCompare(b.slotKey));
+  const blockedDateSet = useMemo(() => new Set(blockedDates), [blockedDates]);
+  const calendarSlots: RescheduleSlot[] = useMemo(
+    () =>
+      availableSlots
+        .map((slotKey) => {
+          const [fecha, hora] = slotKey.split('|');
+          return { fecha, hora, slotKey };
+        })
+        .filter(
+          (item) =>
+            item.fecha >= today &&
+            !blockedDateSet.has(item.fecha) &&
+            /^\d{2}:\d{2}$/.test(item.hora),
+        )
+        .sort((a, b) => a.slotKey.localeCompare(b.slotKey)),
+    [availableSlots, today, blockedDateSet],
+  );
 
-  const validDate = date >= today && !blockedDates.includes(date);
-  const slots = calendarSlots
-    .filter((item) => item.fecha === date)
-    .map((item) => item.hora);
+  const validDate = date >= today && !blockedDateSet.has(date);
+  const slots = useMemo(
+    () =>
+      calendarSlots
+        .filter((item) => item.fecha === date)
+        .map((item) => item.hora),
+    [calendarSlots, date],
+  );
+  const selectedSlotUnavailable = Boolean(slot) && (!validDate || !slots.includes(slot));
 
   // Validación de Paso 1
   const canAdvanceQuestionnaire = reason.trim().length >= 3 && questionnaireConsent;
@@ -337,12 +362,11 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
     setErrorMsg('');
     setIsSubmitting(true);
     try {
-      const res = await fetch('/api/orientaciones', {
+      const res = await fetchWithTimeout('/api/orientaciones', {
         method: 'POST',
-        signal: AbortSignal.timeout(12_000),
         headers: { 'Content-Type': 'application/json', 'x-booking-attempt': bookingAttempt },
         body: payload,
-      });
+      }, 12_000);
       const result = await res.json();
       if (res.ok && result.ok) {
         acceptBooking(result.data);
@@ -397,23 +421,27 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
   }
 
   return (
-    <section className="min-h-screen bg-white pb-24 text-[#513D49]">
+    <section className="cado-dental-canvas min-h-screen pb-24 text-[#513D49]">
       {/* CABECERA Y STEPPER DE PROGRESO */}
-      <section className="border-b border-[#E2E7E7] bg-[#F6F8F8] px-6 py-12 sm:py-16">
-        <div className="mx-auto max-w-5xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#B3BFBF] bg-white px-3.5 py-1 text-xs font-semibold text-[#513D49]">
+      <section className="cado-dental-pattern relative overflow-hidden border-b border-[#E2E7E7] bg-[#F6F8F8] px-6 py-12 sm:px-8 sm:py-16">
+        <div
+          className="cado-aura pointer-events-none absolute -right-24 -top-20 h-80 w-80 rounded-full bg-[#A14B92]/10 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative mx-auto max-w-5xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
             <Clock3 className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
             <span>Encuesta TES + SAV de 15 minutos · Calama</span>
           </div>
 
-          <h1 className="mt-4 font-title text-4xl font-semibold leading-tight text-[#513D49] sm:text-5xl">
+          <h1 className="mt-4 font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] sm:text-5xl">
             {currentStep === 1 && 'Tu historia (opcional)'}
             {currentStep === 2 && '1. Encuesta TES · Tu Espacio Seguro'}
             {currentStep === 3 && '2. Reserva tu SAV de 15 minutos'}
             {currentStep === 4 && 'Confirmación de tu SAV'}
           </h1>
 
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#513D49] sm:text-base">
+          <p className="mt-3 max-w-2xl text-sm leading-7 text-[#5C4E57] sm:text-base">
             {currentStep === 1 &&
               'Para que el Dr. Javier Beiza pueda ofrecerte una atención humana y respetuosa, personalizamos cada detalle antes de la videollamada.'}
             {currentStep === 2 &&
@@ -427,10 +455,10 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
           {/* Stepper visual con accesibilidad */}
           {currentStep < 4 && (
             <nav aria-label="Progreso del agendamiento" className="mt-8">
-              <ol className="grid grid-cols-2 gap-2 sm:gap-4">
+              <ol className="grid grid-cols-2 gap-3 sm:gap-4">
                 {[
-                  { step: 2, title: '1. Encuesta TES', sub: 'Tu Espacio Seguro' },
-                  { step: 3, title: '2. Reservar SAV', sub: 'Sesión de Acercamiento Virtual' },
+                  { step: 2, num: '01', title: '1. Encuesta TES', sub: 'Tu Espacio Seguro' },
+                  { step: 3, num: '02', title: '2. Reservar SAV', sub: 'Sesión de Acercamiento Virtual' },
                 ].map((item) => {
                   const isCurrent = currentStep === item.step || (currentStep === 1 && item.step === 2);
                   const isCompleted = currentStep > item.step;
@@ -438,20 +466,33 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
                     <li
                       key={item.step}
                       aria-current={isCurrent ? 'step' : undefined}
-                      className={`flex flex-col border-t-4 pt-2.5 transition-colors ${
+                      className={`flex items-center gap-3 rounded-2xl border p-3.5 transition-all sm:p-4 ${
                         isCurrent
-                          ? 'border-[#A14B92] text-[#A14B92]'
+                          ? 'border-[#A14B92] bg-white shadow-sm'
                           : isCompleted
-                          ? 'border-[#10B981] text-[#10B981]'
-                          : 'border-[#E2E7E7] text-[#766C75]'
+                          ? 'border-emerald-300 bg-emerald-50/60'
+                          : 'border-[#E2E7E7] bg-white/60 text-[#766C75]'
                       }`}
                     >
-                      <span className="text-xs font-bold sm:text-sm">
-                        {isCompleted ? `✓ ${item.title}` : item.title}
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                          isCurrent
+                            ? 'bg-[#A14B92] text-white'
+                            : isCompleted
+                            ? 'bg-emerald-700 text-white'
+                            : 'bg-[#E2E7E7] text-[#513D49]'
+                        }`}
+                      >
+                        {isCompleted ? '✓' : item.num}
                       </span>
-                      <span className="hidden text-[11px] text-[#513D49] sm:inline">
-                        {item.sub}
-                      </span>
+                      <div className="min-w-0">
+                        <span className={`block text-xs font-bold sm:text-sm ${isCurrent ? 'text-[#8A3D7D]' : isCompleted ? 'text-emerald-800' : 'text-[#513D49]'}`}>
+                          {isCompleted ? `✓ ${item.title}` : item.title}
+                        </span>
+                        <span className="hidden text-[11px] text-[#5C4E57] sm:inline">
+                          {item.sub}
+                        </span>
+                      </div>
                     </li>
                   );
                 })}
@@ -769,12 +810,17 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
                     }}
                     disabled={isSubmitting}
                     loading={supabaseStatus.latencyMs === 0}
-                    onRefresh={() => void refreshSupabaseData()}
+                    onRefresh={() => void refreshAvailability()}
                     title="Elige el día y horario de tu SAV"
                     emptyDetail="Aún no hay horarios virtuales publicados. Puedes volver a consultar o escribirnos por WhatsApp."
                     selectedTitle="Horario SAV seleccionado"
                     footerNote="Tu horario se reserva al confirmar tus datos abajo."
                   />
+                )}
+                {selectedSlotUnavailable && (
+                  <p role="alert" className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+                    El horario que habías seleccionado ({slot} hrs) ya fue reservado o dejó de estar disponible. Elige otro bloque libre arriba para confirmar.
+                  </p>
                 )}
               </div>
             </div>

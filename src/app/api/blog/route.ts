@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
     else query = query.eq("autor_id", doctor!.id);
     const slug = request.nextUrl.searchParams.get("slug");
     if (slug) query = query.eq("slug", slug);
-    const { data, error } = await query;
+    const { data, error } = await query.limit(200);
     if (error) throw error;
     return privateJson({
       ok: true,

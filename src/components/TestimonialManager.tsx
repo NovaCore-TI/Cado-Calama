@@ -738,7 +738,7 @@ export default function TestimonialManager() {
 
       {/* MODAL EDICIÓN RÁPIDA */}
       {editingItem && (
-        <Modal labelledBy="testimonial-edit-title" onClose={() => { if (!busy) setEditingItem(null); }}>
+        <Modal labelledBy="testimonial-edit-title" onClose={() => { if (!busy) setEditingItem(null); }} closeOnBackdrop={false}>
           <form onSubmit={saveEditModal} className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 sm:p-7">
             <h2 id="testimonial-edit-title" className="font-title text-2xl font-semibold text-[#513D49]">
               Editar texto del testimonio

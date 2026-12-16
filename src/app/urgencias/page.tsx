@@ -1,6 +1,8 @@
 import { publicMetadata } from '@/lib/seo';
 import { CLINIC, whatsappUrl } from '@/lib/clinic';
 import { UrgencyContactLink } from '@/components/UrgencyContactLink';
+import { ScrollReveal } from '@/components/ScrollReveal';
+import { BrandRhythmPills } from '@/components/BrandPills';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -63,97 +65,113 @@ const emergencyProtocols = [
 
 export default function UrgenciasPage() {
   return (
-    <div className="min-h-screen bg-white text-[#513D49]">
-      {/* SECCIÓN HERO DE ACCIÓN INMEDIATA */}
-      <section className="border-b border-[#E2E7E7] bg-[#FFF5F5] px-6 py-14 sm:py-20">
-        <div className="mx-auto max-w-5xl space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-white px-3.5 py-1 text-xs font-bold text-red-700 shadow-sm">
-            <span className="h-2 w-2 rounded-full bg-red-600 animate-pulse motion-reduce:animate-none" />
-            <span>Asistencia Rápida y Triage de Urgencias · Calama</span>
+    <div id="cado-urgencias" className="cado-dental-canvas min-h-screen text-[#513D49]">
+      <ScrollReveal rootId="cado-urgencias" />
+
+      {/* SECCIÓN HERO DE ACCIÓN INMEDIATA (Armonizada con CADO + acento clínico) */}
+      <section className="relative overflow-hidden border-b border-[#E2E7E7] bg-gradient-to-b from-[#FFF7F7] via-white to-[#F6F8F8] px-6 py-14 sm:px-8 sm:py-20">
+        <div
+          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#9F2135]/[0.07] blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative mx-auto flex max-w-5xl items-center justify-between gap-8">
+          <div className="max-w-3xl space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-white px-3.5 py-1.5 text-xs font-bold text-[#9F2135] shadow-sm">
+              <span className="h-2 w-2 rounded-full bg-red-600 animate-pulse motion-reduce:animate-none" />
+              <span>Asistencia Rápida y Triage de Urgencias · Calama</span>
+            </div>
+
+            <h1 className="font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] sm:text-5xl lg:text-6xl text-balance">
+              ¿Dolor intenso o un{' '}
+              <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#9F2135]">
+                imprevisto dental
+              </em>{' '}
+              hoy?
+            </h1>
+
+            <p className="max-w-2xl text-base leading-8 text-[#5C4E57] sm:text-lg">
+              Si presentas dolor agudo, hinchazón facial o un diente golpeado, comunícate con nosotros para coordinar la evaluación más oportuna en Calama o sigue las pautas de primeros auxilios mientras nos contactas.
+            </p>
+
+            {/* BOTONES DE UN TOQUE */}
+            <div className="flex flex-wrap gap-3.5 pt-2">
+              <UrgencyContactLink
+                channel="telefono"
+                href={`tel:+${CLINIC.phones[0].number}`}
+                className="material-button bg-[#9F2135] px-7 text-sm font-bold text-white shadow-md transition hover:bg-[#821829] active:scale-[0.98]"
+              >
+                <PhoneCall className="h-4 w-4" aria-hidden="true" />
+                <span>Llamar al {CLINIC.phones[0].name} ({CLINIC.phones[0].display})</span>
+              </UrgencyContactLink>
+
+              <UrgencyContactLink
+                channel="whatsapp"
+                href={whatsappUrl('Hola Dr. Javier Beiza, le escribo desde la sección de Urgencias de CADO Calama. Presento una molestia dental aguda y necesito consultar disponibilidad.')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="material-button border border-red-200 bg-white px-6 text-sm font-semibold text-[#9F2135] shadow-sm transition hover:border-[#9F2135] hover:bg-red-50"
+              >
+                <MessageCircle className="h-4 w-4 text-[#9F2135]" aria-hidden="true" />
+                <span>WhatsApp Prioritario Urgencias</span>
+              </UrgencyContactLink>
+            </div>
+
+            <p className="text-xs leading-6 text-[#5C4E57]">
+              * CADO no es un servicio de guardia hospitalaria permanente 24/7. Si no logras comunicarte de inmediato en horario inhábil y presentas riesgo vital, consulta los canales de salud pública indicados más abajo.
+            </p>
           </div>
-
-          <h1 className="font-title text-4xl font-semibold leading-tight text-[#513D49] sm:text-5xl lg:text-6xl text-balance">
-            ¿Dolor intenso o un imprevisto dental hoy?
-          </h1>
-
-          <p className="max-w-2xl text-base leading-relaxed text-[#665D66] sm:text-lg">
-            Si presentas dolor agudo, hinchazón facial o un diente golpeado, comunícate con nosotros para coordinar la evaluación más oportuna en Calama o sigue las pautas de primeros auxilios mientras nos contactas.
-          </p>
-
-          {/* BOTONES DE UN TOQUE */}
-          <div className="flex flex-wrap gap-3.5 pt-2">
-            <UrgencyContactLink
-              channel="telefono"
-              href={`tel:+${CLINIC.phones[0].number}`}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-red-600 px-7 py-3 text-sm font-bold text-white shadow-md transition hover:bg-red-700 active:scale-[0.98]"
-            >
-              <PhoneCall className="h-4 w-4" aria-hidden="true" />
-              <span>Llamar al {CLINIC.phones[0].name} ({CLINIC.phones[0].display})</span>
-            </UrgencyContactLink>
-
-            <UrgencyContactLink
-              channel="whatsapp"
-              href={whatsappUrl('URGENCIA DENTAL: Tengo un dolor agudo y necesito asistencia en Calama.')}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-cado-secondary inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border-red-200 bg-white px-6 py-3 text-sm font-semibold text-red-800 hover:bg-red-50"
-            >
-              <MessageCircle className="h-4 w-4 text-red-600" aria-hidden="true" />
-              <span>WhatsApp Prioritario Urgencias</span>
-            </UrgencyContactLink>
-          </div>
-
-          <p className="text-xs text-[#766C75]">
-            * CADO no es un servicio de guardia hospitalaria permanente 24/7. Si no logras comunicarte de inmediato en horario inhábil y presentas riesgo vital, consulta los canales de salud pública indicados más abajo.
-          </p>
+          <BrandRhythmPills className="hidden shrink-0 lg:flex" />
         </div>
       </section>
 
       {/* SECCIÓN TRIAGE Y PRIMEROS AUXILIOS */}
-      <section className="mx-auto max-w-5xl px-6 py-16 sm:py-20 space-y-12">
-        <div className="space-y-3">
+      <section className="mx-auto max-w-5xl space-y-12 px-6 py-16 sm:px-8 sm:py-20">
+        <div data-reveal className="space-y-3">
           <p className="section-eyebrow">Triage Odontológico</p>
           <h2 className="font-title text-3xl font-semibold text-[#513D49] sm:text-4xl text-balance">
             ¿Qué debes hacer mientras logras atención clínica?
           </h2>
-          <p className="max-w-2xl text-sm leading-relaxed text-[#665D66]">
+          <p className="max-w-2xl text-sm leading-7 text-[#5C4E57] sm:text-base">
             Estas recomendaciones te permitirán proteger tu pieza dental y evitar complicaciones mientras te trasladas o conversas con el doctor.
           </p>
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
-          {emergencyProtocols.map((item) => {
+          {emergencyProtocols.map((item, idx) => {
             const Icon = item.icon;
             return (
               <div
                 key={item.title}
-                className="material-card-tonal flex flex-col justify-between rounded-3xl p-6 sm:p-7"
+                data-reveal="scale"
+                className="cado-hover-card material-card flex flex-col justify-between rounded-[2rem] p-6 sm:p-7"
               >
                 <div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#A14B92]/10 text-[#A14B92]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F8EFF6] text-[#A14B92]">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <span className="rounded-full bg-[#F6F8F8] px-3 py-1 text-[11px] font-bold text-[#A14B92]">
-                      {item.tag}
+                    <span className="rounded-full bg-[#F8EFF6] px-3 py-1 text-[11px] font-bold text-[#8A3D7D]">
+                      0{idx + 1} · {item.tag}
                     </span>
                   </div>
 
-                  <h3 className="mt-4 font-title text-xl font-semibold text-[#513D49]">
+                  <h3 className="mt-5 font-title text-2xl font-semibold leading-snug text-[#513D49]">
                     {item.title}
                   </h3>
-                  <p className="mt-1 text-xs text-[#766C75]">
+                  <p className="mt-1.5 text-xs leading-5 text-[#5C4E57]">
                     {item.subtitle}
                   </p>
 
-                  <ul className="mt-4 space-y-2 border-t border-[#E2E7E7] pt-4 text-xs leading-relaxed text-[#513D49]">
+                  <ol className="mt-5 space-y-2.5 border-t border-[#E2E7E7] pt-4 text-xs leading-relaxed text-[#513D49]">
                     {item.steps.map((st, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <span className="font-bold text-[#A14B92]">{i + 1}.</span>
+                      <li key={i} className="flex items-start gap-2.5">
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F8EFF6] text-[10px] font-bold text-[#8A3D7D]">
+                          {i + 1}
+                        </span>
                         <span>{st}</span>
                       </li>
                     ))}
-                  </ul>
+                  </ol>
                 </div>
               </div>
             );
@@ -161,36 +179,44 @@ export default function UrgenciasPage() {
         </div>
 
         {/* ALERTA DE BANDERA ROJA (HOSPITAL / SAMU) */}
-        <div className="rounded-3xl border-2 border-red-200 bg-red-50/80 p-6 sm:p-8 space-y-4">
-          <div className="flex items-start gap-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-600 text-white shadow-sm">
+        <div
+          data-reveal
+          className="space-y-4 rounded-[2rem] border-2 border-[#9F2135]/25 bg-[#FFF5F6] p-6 sm:p-8"
+        >
+          <div className="flex items-start gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#9F2135] text-white shadow-sm">
               <ShieldAlert className="h-6 w-6" aria-hidden="true" />
             </span>
-            <div className="space-y-2">
-              <h3 className="font-title text-2xl font-semibold text-red-950">
+            <div className="space-y-2.5">
+              <h3 className="font-title text-2xl font-semibold text-[#6E1221] sm:text-3xl">
                 Señales de alarma que requieren acudir a un Servicio de Urgencia Hospitalaria
               </h3>
-              <p className="text-sm leading-relaxed text-red-900">
+              <p className="text-sm leading-7 text-[#7A192A]">
                 Si la hinchazón facial compromete la apertura ocular, dificulta tragar o respirar, o si va acompañada de fiebre alta y decaimiento severo, <strong>no esperes una cita ambulatoria</strong>.
               </p>
-              <div className="flex flex-wrap gap-4 pt-2 text-xs font-semibold text-red-800">
+              <div className="flex flex-wrap gap-x-5 gap-y-2 pt-2 text-xs font-semibold text-[#6E1221]">
                 <span>• Hospital de Calama Dr. Carlos Cisternas (Urgencias 24/7)</span>
-                <span>• SAMU Emergencias Vitales: <a href="tel:131" className="underline font-bold">131</a></span>
-                <span>• Salud Responde MINSAL: <a href="tel:6003607777" className="underline font-bold">600 360 7777</a></span>
+                <span>• SAMU Emergencias Vitales: <a href="tel:131" className="font-bold underline">131</a></span>
+                <span>• Salud Responde MINSAL: <a href="tel:6003607777" className="font-bold underline">600 360 7777</a></span>
               </div>
             </div>
           </div>
         </div>
 
         {/* UBICACIÓN CLÍNICA CADO */}
-        <div className="material-card-tonal flex flex-col gap-5 rounded-3xl p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          data-reveal
+          className="material-card-tonal flex flex-col gap-5 rounded-[2rem] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8"
+        >
           <div className="flex items-start gap-3.5">
-            <MapPin className="mt-1 h-6 w-6 shrink-0 text-[#A14B92]" aria-hidden="true" />
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F8EFF6] text-[#A14B92]">
+              <MapPin className="h-5 w-5" aria-hidden="true" />
+            </span>
             <div>
-              <strong className="block text-sm font-semibold text-[#513D49]">
+              <strong className="block font-title text-xl font-semibold text-[#513D49]">
                 CADO Odontología en Calama
               </strong>
-              <p className="mt-0.5 text-xs text-[#665D66]">
+              <p className="mt-1 text-xs leading-6 text-[#5C4E57]">
                 {CLINIC.address}. Coordinación previa de box por llamada o WhatsApp.
               </p>
             </div>
@@ -199,14 +225,14 @@ export default function UrgenciasPage() {
           <div className="flex flex-wrap gap-3">
             <Link
               href="/recursos"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#B3BFBF] bg-white px-4 py-2.5 text-xs font-semibold text-[#513D49] hover:bg-[#F6F8F8]"
+              className="btn-cado-secondary material-button text-xs font-semibold"
             >
               <span>Descargar guías clínicas PDF</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
             <Link
               href="/agendar"
-              className="btn-cado-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold text-white shadow-sm"
+              className="btn-cado-primary material-button text-xs font-semibold"
             >
               <span>Orientación virtual programada</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

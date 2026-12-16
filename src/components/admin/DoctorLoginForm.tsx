@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Eye, EyeOff, LockKeyhole, RefreshCw, ShieldCheck } from "lucide-react";
 import { useCado } from "@/context/CadoContext";
+import { BrandRhythmPills } from "@/components/BrandPills";
 
 export function DoctorLoginForm() {
   const { loginDoctor } = useCado();
@@ -46,63 +47,84 @@ export function DoctorLoginForm() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F6F8F8] px-4 py-6 text-[#513D49] sm:px-6 sm:py-14">
-      <div className="grid w-full max-w-5xl overflow-hidden rounded-[2.5rem] bg-white shadow-[0_24px_80px_rgba(81,61,73,.12)] lg:grid-cols-2">
-        <div className="relative flex flex-col justify-between overflow-hidden border-b border-[#E2E7E7] bg-[#F6F8F8] p-6 sm:p-12 lg:border-b-0 lg:border-r">
+    <div className="cado-paper-canvas relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-8 text-[#513D49] sm:px-6 sm:py-14">
+      <div
+        className="cado-aura pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[#A14B92]/12 blur-3xl"
+        aria-hidden="true"
+      />
+      <div
+        className="cado-aura pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-[#B3BFBF]/25 blur-3xl"
+        style={{ animationDelay: "-4s" }}
+        aria-hidden="true"
+      />
+
+      <div className="cado-flow-enter relative grid w-full max-w-5xl overflow-hidden rounded-[2.5rem] border border-[#E2E7E7] bg-white shadow-[0_28px_80px_-24px_rgba(81,61,73,0.22)] lg:grid-cols-[0.96fr_1.04fr]">
+        {/* Panel Editorial Morado CADO (20% Morado + silueta dental monumental) */}
+        <div className="cado-purple-band relative flex flex-col justify-between overflow-hidden p-7 text-white sm:p-12">
           <div
-            className="absolute -right-24 -top-20 h-72 w-72 rounded-full bg-[#A14B92]/15 blur-3xl pointer-events-none"
+            className="cado-aura pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-white/15 blur-3xl"
             aria-hidden="true"
           />
-          <div className="relative space-y-4 sm:space-y-6">
+
+          <div className="relative space-y-5 sm:space-y-6">
             <Image
-              src="/brand/image2.png"
+              src="/brand/cado-logo-white.png"
               alt="CADO Odontología"
-              width={180}
-              height={65}
+              width={708}
+              height={200}
               className="h-12 w-auto object-contain"
               priority
             />
-            <span className="inline-flex rounded-full border border-[#B3BFBF] bg-white px-3.5 py-1 text-xs font-semibold text-[#A14B92]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-xs font-semibold text-white">
+              <span className="h-1.5 w-1.5 rounded-full bg-white" />
               Portal Clínico Privado
             </span>
-            <h1 className="font-title text-3xl font-semibold leading-tight sm:text-5xl text-balance">
-              Gestión cercana, ética y personalizada.
+            <h1 className="font-title text-3xl font-semibold leading-[1.1] text-white sm:text-5xl text-balance">
+              Gestión cercana, ética y{' '}
+              <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#F8EFF6]">
+                personalizada
+              </em>
             </h1>
-            <p className="max-w-sm text-sm leading-relaxed text-[#665D66]">
-              Espacio de trabajo del <strong>equipo clínico de CADO</strong>{" "}
+            <p className="max-w-sm text-sm leading-7 text-white/90">
+              Espacio de trabajo del <strong className="text-white">equipo clínico de CADO</strong>{" "}
               para revisar el cuestionario previo y las preferencias de confort
               de cada paciente antes de la orientación virtual.
             </p>
+            <BrandRhythmPills orientation="horizontal" className="pt-1" />
           </div>
 
-          <div className="relative mt-6 rounded-2xl sm:mt-12 border border-[#E2E7E7] bg-white p-4 text-xs leading-relaxed text-[#665D66]">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck
-                className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]"
-                aria-hidden="true"
-              />
-              <span>
-                Acceso exclusivo para profesionales autorizados. Cierra tu
-                sesión al terminar, especialmente si utilizas un equipo
-                compartido.
-              </span>
+          <div className="relative mt-8 space-y-3 sm:mt-12">
+            <p className="font-script text-xl text-[#F8EFF6]">Más que dientes, cuidamos personas.</p>
+            <div className="rounded-2xl border border-white/20 bg-white/12 p-4 text-xs leading-relaxed text-white/95 backdrop-blur-sm">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck
+                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-200"
+                  aria-hidden="true"
+                />
+                <span>
+                  Acceso exclusivo para profesionales autorizados. Cierra tu
+                  sesión al terminar, especialmente si utilizas un equipo
+                  compartido.
+                </span>
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col justify-center p-6 sm:p-12">
+        {/* Panel de Acceso (60% Blanco limpio) */}
+        <div className="flex flex-col justify-center bg-white p-7 sm:p-12">
           <Link
             href="/"
-            className="mb-6 inline-flex sm:mb-8 items-center gap-1.5 text-xs font-semibold text-[#8A3D7D] hover:underline"
+            className="cado-link-sweep mb-7 self-start text-xs sm:mb-9"
           >
             ← Volver al sitio público
           </Link>
 
           <span className="section-eyebrow">Acceso del Profesional</span>
-          <h2 className="mt-2 font-title text-3xl font-semibold text-[#513D49]">
+          <h2 className="mt-3 font-title text-3xl font-semibold text-[#513D49] sm:text-4xl">
             Ingresar a la Intranet
           </h2>
-          <p className="mt-2 text-xs leading-relaxed text-[#766C75]">
+          <p className="mt-2 text-xs leading-6 text-[#5C4E57] sm:text-sm">
             Ingresa tus credenciales profesionales para gestionar orientaciones
             y contenidos.
           </p>
@@ -117,10 +139,10 @@ export function DoctorLoginForm() {
                 aria-invalid={Boolean(fieldErrors.email) || undefined}
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setFieldErrors((prev) => ({ ...prev, email: undefined })); }}
-                className={`mt-1.5 w-full rounded-2xl border bg-white px-4 py-3 text-sm outline-none focus:border-[#A14B92] ${fieldErrors.email ? "border-red-500" : "border-[#B3BFBF]"}`}
+                className={`mt-1.5 w-full rounded-2xl border bg-[#F6F8F8]/50 px-4 py-3 text-sm text-[#513D49] outline-none transition focus:border-[#A14B92] focus:bg-white ${fieldErrors.email ? "border-[#9F2135]" : "border-[#C6CFD0]"}`}
               />
               {fieldErrors.email && (
-                <span role="alert" className="mt-1.5 block text-xs font-medium text-red-700">
+                <span role="alert" className="mt-1.5 block text-xs font-medium text-[#9F2135]">
                   {fieldErrors.email}
                 </span>
               )}
@@ -137,7 +159,7 @@ export function DoctorLoginForm() {
                   aria-invalid={Boolean(fieldErrors.password) || undefined}
                   value={password}
                   onChange={(e) => { setPassword(e.target.value); setFieldErrors((prev) => ({ ...prev, password: undefined })); }}
-                  className={`w-full rounded-2xl border bg-white px-4 py-3 pr-11 text-sm outline-none focus:border-[#A14B92] ${fieldErrors.password ? "border-red-500" : "border-[#B3BFBF]"}`}
+                  className={`w-full rounded-2xl border bg-[#F6F8F8]/50 px-4 py-3 pr-11 text-sm text-[#513D49] outline-none transition focus:border-[#A14B92] focus:bg-white ${fieldErrors.password ? "border-[#9F2135]" : "border-[#C6CFD0]"}`}
                   placeholder="••••••••"
                 />
                 <button
@@ -158,7 +180,7 @@ export function DoctorLoginForm() {
                 </button>
               </div>
               {fieldErrors.password && (
-                <span role="alert" className="mt-1.5 block text-xs font-medium text-red-700">
+                <span role="alert" className="mt-1.5 block text-xs font-medium text-[#9F2135]">
                   {fieldErrors.password}
                 </span>
               )}
@@ -167,7 +189,7 @@ export function DoctorLoginForm() {
             {error && (
               <div
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+                className="rounded-2xl border border-[#9F2135]/25 bg-[#FFF0F1] p-3.5 text-xs font-medium text-[#9F2135]"
               >
                 {error}
               </div>
@@ -176,7 +198,7 @@ export function DoctorLoginForm() {
             <button
               type="submit"
               disabled={pending}
-              className="btn-cado-primary flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-semibold shadow-md active:scale-[0.98] disabled:opacity-60"
+              className="btn-cado-primary material-button flex w-full items-center justify-center gap-2 text-sm font-semibold active:scale-[0.98] disabled:opacity-60"
             >
               {pending ? (
                 <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />

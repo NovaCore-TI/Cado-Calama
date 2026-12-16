@@ -40,15 +40,24 @@ export async function GET(request: NextRequest) {
     )
       .toISOString()
       .slice(0, 10);
+    let blocksQuery = db
+      .from("bloques_disponibilidad")
+      .select("fecha,hora_inicio,hora_fin,estado,doctor_id")
+      .gte("fecha", date || today)
+      .lte("fecha", date || until)
+      .eq("estado", "Disponible")
+      .not("doctor_id", "is", null);
+    if (doctorId) blocksQuery = blocksQuery.eq("doctor_id", doctorId);
+
+    let blockedQuery = db
+      .from("fechas_bloqueadas")
+      .select("fecha,doctor_id")
+      .gte("fecha", date || today)
+      .lte("fecha", date || until);
+    if (doctorId) blockedQuery = blockedQuery.eq("doctor_id", doctorId);
+
     const [blocks, appointments, blocked, doctors] = await Promise.all([
-      db
-        .from("bloques_disponibilidad")
-        .select("fecha,hora_inicio,hora_fin,estado,doctor_id")
-        .gte("fecha", date || today)
-        .lte("fecha", date || until)
-        .eq("estado", "Disponible")
-        .not("doctor_id", "is", null)
-        .limit(1000),
+      blocksQuery.limit(1000),
       db
         .from("orientaciones_citas")
         .select("fecha,hora")
@@ -56,12 +65,7 @@ export async function GET(request: NextRequest) {
         .lte("fecha", date || until)
         .eq("estado_atencion", "Programada")
         .limit(1000),
-      db
-        .from("fechas_bloqueadas")
-        .select("fecha,doctor_id")
-        .gte("fecha", date || today)
-        .lte("fecha", date || until)
-        .limit(1000),
+      blockedQuery.limit(1000),
       db
         .from("doctores")
         .select("id")
