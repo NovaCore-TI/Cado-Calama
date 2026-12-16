@@ -4,15 +4,17 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 // Native modal dialogs put the rest of the document in an inert top layer,
 // including keyboard navigation, rather than only painting an overlay.
-export function Modal({ children, labelledBy, onClose, className = "" }: {
+export function Modal({ children, labelledBy, onClose, className = "", closeOnBackdrop = true }: {
   children: ReactNode;
   labelledBy: string;
   onClose: () => void;
   className?: string;
+  closeOnBackdrop?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  const pointerDownOnBackdrop = useRef(false);
   useEffect(() => {
     const element = dialog.current!;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -45,7 +47,14 @@ export function Modal({ children, labelledBy, onClose, className = "" }: {
       }}
       onCancel={(event) => { event.preventDefault(); close.current(); }}>
       <div className={`flex min-h-full items-center justify-center bg-black/60 p-4 backdrop-blur-sm ${className}`}
-        onClick={(event) => { if (event.target === event.currentTarget) close.current(); }}>
+        onMouseDown={(event) => {
+          pointerDownOnBackdrop.current = closeOnBackdrop && event.target === event.currentTarget;
+        }}
+        onClick={(event) => {
+          const shouldClose = pointerDownOnBackdrop.current && closeOnBackdrop && event.target === event.currentTarget;
+          pointerDownOnBackdrop.current = false;
+          if (shouldClose) close.current();
+        }}>
         {children}
       </div>
     </dialog>
