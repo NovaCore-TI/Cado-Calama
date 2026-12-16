@@ -12,7 +12,8 @@ export function ClinicalPage({
   eyebrow,
   intro,
   sections,
-  image = '/brand/clinica-cado-calama.webp',
+  image = '/brand/recepcion-acogida-cado-calama.webp',
+  imageAlt = 'Atención odontológica cercana y tecnología clínica de CADO en Calama',
   specialist,
   showPainMap = false,
   whatsappTopic,
@@ -22,6 +23,7 @@ export function ClinicalPage({
   intro: string;
   sections: { title: string; text: string }[];
   image?: string;
+  imageAlt?: string;
   specialist?: { name: string; role: string; href: string };
   showPainMap?: boolean;
   whatsappTopic?: string;
@@ -38,27 +40,32 @@ export function ClinicalPage({
         />
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.08fr_0.92fr]">
           <div className="space-y-6">
-            <p className="section-eyebrow">{eyebrow}</p>
-            <h1 className="font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] text-balance sm:text-5xl lg:text-6xl">
+            <p className="cado-hero-stagger-1 section-eyebrow">{eyebrow}</p>
+            <h1 className="cado-hero-stagger-2 font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] text-balance sm:text-5xl lg:text-6xl">
               {title}
             </h1>
-            <p className="max-w-xl text-sm leading-8 text-[#5C4E57] sm:text-base">{intro}</p>
-            <div className="pt-1">
+            <p className="cado-hero-stagger-3 max-w-xl text-sm leading-8 text-[#5C4E57] sm:text-base">{intro}</p>
+            <div className="cado-hero-stagger-4 pt-1">
               <DentalinkLink label="Coordinar evaluación presencial" primary />
             </div>
           </div>
 
           <div className="flex items-center gap-3.5">
-            <div className="flex-1 rounded-[2.2rem] border border-[#E2E7E7] bg-white p-3 shadow-[0_24px_60px_-28px_rgba(81,61,73,0.2)]">
-              <Image
-                src={image}
-                alt="Atención odontológica y tecnología de CADO en Calama"
-                width={900}
-                height={650}
-                priority
-                sizes="(max-width: 1024px) 100vw, 45vw"
-                className="aspect-[4/3] w-full rounded-[1.6rem] object-cover"
-              />
+            <div
+              data-parallax="14"
+              className="flex-1 rounded-[2.2rem] border border-[#E2E7E7] bg-white p-3 shadow-[0_24px_60px_-28px_rgba(81,61,73,0.2)]"
+            >
+              <div className="overflow-hidden rounded-[1.6rem]">
+                <Image
+                  src={image}
+                  alt={imageAlt}
+                  width={1024}
+                  height={768}
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 45vw"
+                  className="cado-hero-photo aspect-[4/3] w-full object-cover object-center"
+                />
+              </div>
             </div>
             <BrandRhythmPills className="hidden shrink-0 sm:flex" />
           </div>
@@ -80,7 +87,8 @@ export function ClinicalPage({
               key={section.title}
               data-reveal="scale"
               data-tilt
-              className="cado-hover-card cado-card-accent material-card group overflow-hidden rounded-[2rem] p-7 sm:p-8"
+              data-spotlight
+              className="cado-hover-card cado-card-accent cado-spotlight-card material-card group overflow-hidden rounded-[2rem] p-7 sm:p-8"
             >
               <div className="flex items-center justify-between">
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F8EFF6] text-[#A14B92] transition-colors group-hover:bg-[#A14B92] group-hover:text-white">
@@ -167,7 +175,7 @@ export function ClinicalPage({
                   Consultar por WhatsApp
                 </a>
                 <Link href={TES_URL} className="btn-cado-secondary material-button w-full text-sm font-semibold">
-                  Encuesta TES y SAV (si sientes temor)
+                  Encuesta TES y SAV · Dr. Javier Beiza
                 </Link>
                 <Link href="/equipo" className="cado-link-sweep mt-1 justify-center text-xs">
                   <span>Conoce a todo el equipo CADO</span>

@@ -70,7 +70,7 @@ export function clinicStructuredData() {
     description: 'Centro odontológico en Calama dedicado al dolor orofacial, urgencias dentales, endodoncia y TTM, con atención para pacientes con temor al dentista.',
     sameAs: [CLINIC.mapsUrl],
     hasMap: CLINIC.directionsUrl,
-    image: `${SITE_URL}/brand/clinica-cado-calama.webp`,
+    image: `${SITE_URL}/brand/recepcion-acogida-cado-calama.webp`,
     logo: `${SITE_URL}/brand/image2.png`,
     telephone: `+${CLINIC.phones[0].number}`,
     email: CLINIC.email,

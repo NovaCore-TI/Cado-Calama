@@ -16,12 +16,12 @@ export const metadata = publicMetadata({
 const team = [
   {
     name: 'Dr. Javier Beiza Ayala',
-    role: 'Cirujano Dentista · Más de 13 años de experiencia',
+    role: 'Cirujano Dentista',
     specialty: 'Miedo dental · Urgencias · Exodoncias',
     detail: 'Atención con acompañamiento a pacientes con miedo dental, urgencias y exodoncias. Conoce su enfoque de atención sin juicios y a tu propio ritmo.',
     href: JAVIER_PROFILE,
     initial: 'JB',
-    photo: '/brand/atencion-dental-cado-calama.webp',
+    photo: '/brand/diagnostico-digital-cado-calama.webp',
   },
   {
     name: 'Dr. Juan Cruz Mandiola',
@@ -55,17 +55,33 @@ export default function TeamPage() {
           aria-hidden="true"
         />
         <div className="relative mx-auto max-w-6xl space-y-6">
-          <p className="section-eyebrow">CADO · Centro Avanzado de Dolor Orofacial</p>
-          <h1 className="max-w-4xl font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-balance sm:text-5xl lg:text-6xl">
+          <p className="cado-hero-stagger-1 section-eyebrow">CADO · Centro Avanzado de Dolor Orofacial</p>
+          <h1 className="cado-hero-stagger-2 max-w-4xl font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-balance sm:text-5xl lg:text-6xl">
             Tres profesionales, un mismo compromiso con{' '}
-            <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#A14B92]">
-              tu bienestar
-            </em>
+            <span className="relative inline-block">
+              <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#A14B92]">
+                tu bienestar
+              </em>
+              <svg
+                viewBox="0 0 240 14"
+                fill="none"
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-1.5 left-0 h-3 w-full text-[#A14B92]/60"
+              >
+                <path
+                  d="M3 10.5C64 3.5 162 2.5 237 9.5"
+                  stroke="currentColor"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  className="cado-brush-draw"
+                />
+              </svg>
+            </span>
           </h1>
-          <p className="max-w-3xl text-sm leading-8 text-[#5C4E57] sm:text-base">
+          <p className="cado-hero-stagger-3 max-w-3xl text-sm leading-8 text-[#5C4E57] sm:text-base">
             Javier, Juan y Óscar conforman el equipo de CADO en Calama. Un espacio de atención coordinada, tecnología digital y escucha activa, donde tu historia y tus tiempos importan.
           </p>
-          <BrandRhythmPills orientation="horizontal" className="pt-1" />
+          <BrandRhythmPills orientation="horizontal" className="cado-hero-stagger-4 pt-1" />
         </div>
       </section>
 
@@ -76,22 +92,23 @@ export default function TeamPage() {
             key={doctor.href}
             data-reveal="scale"
             data-tilt
-            className="cado-hover-card cado-card-accent material-card flex flex-col overflow-hidden rounded-[2rem] bg-white"
+            data-spotlight
+            className="cado-hover-card cado-card-accent cado-spotlight-card material-card flex flex-col overflow-hidden rounded-[2rem] bg-white"
           >
             {doctor.photo ? (
-              <div className="relative aspect-[4/3] overflow-hidden bg-[#F6F8F8]">
+              <div className="relative aspect-[16/10] overflow-hidden bg-[#F6F8F8]">
                 <Image
                   src={doctor.photo}
-                  alt="Dr. Javier Beiza conversando con un paciente en CADO"
-                  width={600}
-                  height={450}
+                  alt="El Dr. Javier Beiza explica un diagnóstico dental digital 3D a un paciente en CADO Calama"
+                  width={1024}
+                  height={576}
                   sizes="(max-width: 768px) 100vw, 33vw"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover object-center"
                 />
               </div>
             ) : (
               <div
-                className="cado-dental-pattern relative flex aspect-[4/3] flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#F8EFF6] via-white to-[#F6F8F8] p-6"
+                className="cado-dental-pattern relative flex aspect-[16/10] flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#F8EFF6] via-white to-[#F6F8F8] p-6"
                 aria-hidden="true"
               >
                 <div className="absolute right-4 top-4 opacity-85">

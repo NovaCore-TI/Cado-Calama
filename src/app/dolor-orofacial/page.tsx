@@ -7,6 +7,8 @@ export default function Page() {
     title="Comprender tu dolor es el primer paso para aliviarlo"
     eyebrow="Centro Avanzado de Dolor Orofacial · Calama"
     intro="En CADO entendemos el impacto que el dolor genera en tu calidad de vida. Nuestro equipo evalúa el dolor dental, muscular, articular y neurálgico con una atención cuidadosa y sin juicios."
+    image="/brand/ttm-atm-cado-calama.webp"
+    imageAlt="Modelo anatómico craneomandibular y análisis de articulación ATM para dolor orofacial en CADO Calama"
     specialist={{ name: 'Dr. Juan Cruz Mandiola', role: 'Especialista en TTM y Dolor Orofacial · Registro SIS', href: '/equipo/dr-juan-cruz-mandiola' }}
     showPainMap
     whatsappTopic="una evaluación de Dolor Orofacial"

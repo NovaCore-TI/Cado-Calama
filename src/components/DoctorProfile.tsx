@@ -1,7 +1,7 @@
 import { publicMetadata } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Image from 'next/image';
-import { Award, CheckCircle2, Clock, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
+import { Award, CheckCircle2, Clock, MapPin, ShieldCheck } from 'lucide-react';
 import { CLINIC, whatsappUrl } from '@/lib/clinic';
 import { DentalinkLink } from './DentalinkLink';
 import { WhatsAppIcon } from './WhatsAppIcon';
@@ -22,11 +22,11 @@ export const profiles = {
     path: "/equipo/dr-juan-cruz-mandiola",
     contact: CLINIC.phones[1],
     initials: "JC",
-    clinicImage: "/brand/clinica-cado-calama.webp",
-    clinicImageAlt: "Espacio clínico CADO en Calama diseñado para evaluaciones de dolor orofacial y TTM",
+    clinicImage: "/brand/ttm-atm-cado-calama.webp",
+    clinicImageAlt: "Modelo anatómico craneomandibular e imagen de articulación ATM para evaluaciones de dolor orofacial y TTM en CADO Calama",
     eyebrow: "CADO Odontología · Especialista en Trastornos Temporomandibulares y Dolor Orofacial",
     title: "Alivio preciso para el dolor mandibular, articular y muscular",
-    introduction: "El dolor orofacial crónico, el apretamiento dentario y la tensión en la mandíbula afectan profundamente tu descanso y tu calidad de vida. Como especialista en TTM y Dolor Orofacial, me dedico a identificar el origen neuromuscular y articular exacto de tu molestia, ofreciéndote un tratamiento basado en evidencia científica, sin improvisaciones y diseñado para devolverle el equilibrio funcional a tu rostro.",
+    introduction: "El dolor orofacial crónico, el apriete dentario y la tensión en la mandíbula afectan profundamente tu descanso y tu calidad de vida. Como especialista en TTM y Dolor Orofacial, me dedico a identificar el origen neuromuscular y articular exacto de tu molestia, ofreciéndote un tratamiento basado en evidencia científica, sin improvisaciones y diseñado para devolverle el equilibrio funcional a tu rostro.",
     seoTitle: "Dr. Juan Cruz Mandiola | Especialista en Dolor Orofacial y TTM en Calama",
     description: "Diagnóstico y tratamiento avanzado del dolor mandibular, bruxismo, cefaleas tensionales y trastornos de la ATM en CADO Calama con el Dr. Juan Cruz Mandiola.",
     bookingLabel: "1. Agendar Evaluación de Dolor Orofacial / TTM",
@@ -42,7 +42,7 @@ export const profiles = {
     pillarsIntro: "Abordamos los trastornos de la articulación temporomandibular y las sobrecargas musculares desde la raíz, descartando confusiones diagnósticas comunes como jaquecas o molestias de oído.",
     pillars: [
       ["Evaluación integral de la ATM", "Examen minucioso de la dinámica mandibular, ruidos articulares (chasquidos o crepitaciones), desvíos y limitaciones en la apertura bucal para un diagnóstico claro."],
-      ["Manejo de bruxismo y tensión muscular", "Tratamiento del apretamiento y rechinamiento diurno o nocturno, aliviando la fatiga de los músculos masticatorios, contracturas cervicales y cefaleas tensionales."],
+      ["Manejo de bruxismo y tensión muscular", "Tratamiento del apriete y rechinamiento diurno o nocturno, aliviando la fatiga de los músculos masticatorios, contracturas cervicales y cefaleas tensionales."],
       ["Terapias conservadoras y personalizadas", "Diseño de planos de estabilización oclusal (férulas) de alta precisión, farmacoterapia adaptada y pautas de autocuidado fisioterapéutico neuromuscular."],
       ["Tiempos de consulta dedicados", "Citas sin apuro para escuchar la evolución de tu dolor, revisar antecedentes y coordinar revisiones periódicas compatibles con los turnos de trabajo en Calama."],
     ],
@@ -59,8 +59,8 @@ export const profiles = {
     path: "/equipo/dr-oscar-albanes-hidalgo",
     contact: CLINIC.phones[2],
     initials: "OA",
-    clinicImage: "/brand/tecnologia-digital-cado-calama.webp",
-    clinicImageAlt: "Tecnología digital de precisión utilizada en endodoncia en CADO Calama",
+    clinicImage: "/brand/endodoncia-mecanizada-cado-calama.webp",
+    clinicImageAlt: "Modelo anatómico de conductos radiculares y radiografía panorámica para endodoncia mecanizada en CADO Calama",
     eyebrow: "CADO Odontología · Especialista en Endodoncia (Tratamientos de Conducto)",
     title: "Precisión microscópica para salvar tus dientes y eliminar el dolor",
     introduction: "El dolor dental agudo provocado por una inflamación o infección en el nervio del diente requiere una intervención rápida, exacta y sin dolor. Como especialista en Endodoncia, empleo magnificación y tecnología rotatoria moderna para desinfectar y sellar los conductos radiculares, cortando la molestia de raíz y permitiéndote conservar tu diente natural con total seguridad y confort.",
@@ -131,20 +131,20 @@ export function DoctorProfile({ profile }: { profile: Profile }) {
         />
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.25fr_0.75fr]">
           <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
+            <div className="cado-hero-stagger-1 inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
               <Award className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
               <span>{profile.eyebrow}</span>
             </div>
 
-            <h1 className="font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] text-balance sm:text-5xl lg:text-6xl">
+            <h1 className="cado-hero-stagger-2 font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] text-balance sm:text-5xl lg:text-6xl">
               {profile.title}
             </h1>
 
-            <p className="max-w-2xl text-sm leading-8 text-[#5C4E57] sm:text-base">
+            <p className="cado-hero-stagger-3 max-w-2xl text-sm leading-8 text-[#5C4E57] sm:text-base">
               {profile.introduction}
             </p>
 
-            <div className="flex flex-wrap items-start gap-3 pt-1">
+            <div className="cado-hero-stagger-4 flex flex-wrap items-start gap-3 pt-1">
               <DentalinkLink compact primary label={profile.bookingLabel} phone={profile.contact.number} />
               <a
                 className="btn-cado-secondary material-button text-sm font-semibold"
@@ -234,7 +234,8 @@ export function DoctorProfile({ profile }: { profile: Profile }) {
               key={title}
               data-reveal="scale"
               data-tilt
-              className="cado-hover-card cado-card-accent material-card group overflow-hidden rounded-[2rem] p-7 sm:p-8"
+              data-spotlight
+              className="cado-hover-card cado-card-accent cado-spotlight-card material-card group overflow-hidden rounded-[2rem] p-7 sm:p-8"
             >
               <div className="flex items-center justify-between">
                 <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F8EFF6] text-[#A14B92] transition-colors group-hover:bg-[#A14B92] group-hover:text-white">
@@ -289,20 +290,20 @@ export function DoctorProfile({ profile }: { profile: Profile }) {
       {/* TECNOLOGÍA Y EQUIPO EN CALAMA */}
       <section className="border-y border-[#E2E7E7] bg-[#F6F8F8]/58 px-6 py-16 sm:px-8 sm:py-20">
         <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2">
-          <div data-reveal="blur" className="rounded-[2.2rem] border border-[#E2E7E7] bg-white p-3 shadow-lg">
+          <div data-reveal="clip" className="rounded-[2.2rem] border border-[#E2E7E7] bg-white p-3 shadow-lg">
             <Image
               src={profile.clinicImage}
               alt={profile.clinicImageAlt}
-              width={700}
-              height={500}
+              width={1024}
+              height={768}
               sizes="(max-width: 1024px) 100vw, 45vw"
-              className="aspect-[4/3] w-full rounded-[1.6rem] object-cover"
+              className="aspect-[4/3] w-full rounded-[1.6rem] object-cover object-center"
             />
           </div>
 
           <div data-reveal className="space-y-5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1 text-xs font-semibold text-[#8A3D7D] shadow-sm">
-              <Sparkles className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
+              <DentalToothMark className="h-3.5 w-3.5 text-[#A14B92]" />
               <span>Precisión clínica en CADO</span>
             </span>
             <h2 className="font-title text-3xl font-semibold leading-tight text-[#513D49] sm:text-4xl">
