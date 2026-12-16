@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
@@ -46,10 +46,70 @@ export const Navbar = () => {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [specialtiesOpen, setSpecialtiesOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const scrolledRef = useRef(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const [navLens, setNavLens] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
 
   const isSpecialtyActive = specialtyLinks.some((item) => pathname === item.path);
+
+  const moveNavLensTo = useCallback((el: HTMLElement | null) => {
+    const container = navRef.current;
+    if (!container || !el) return;
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = el.getBoundingClientRect();
+    if (targetRect.width <= 0) return;
+    setNavLens({
+      left: targetRect.left - containerRect.left,
+      width: targetRect.width,
+      ready: true,
+    });
+  }, []);
+
+  const syncActiveNavLens = useCallback(() => {
+    const container = navRef.current;
+    if (!container) return;
+    const activeEl = container.querySelector<HTMLElement>('[data-nav-active="true"]');
+    if (activeEl) {
+      moveNavLensTo(activeEl);
+    } else {
+      setNavLens((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+    }
+  }, [moveNavLensTo]);
+
+  useEffect(() => {
+    syncActiveNavLens();
+    const onResize = () => syncActiveNavLens();
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, [pathname, specialtiesOpen, syncActiveNavLens]);
+
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const next = window.scrollY > 24;
+      if (next !== scrolledRef.current) {
+        scrolledRef.current = next;
+        setScrolled(next);
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
 
   useEffect(() => {
     setOpen(false);
@@ -80,7 +140,13 @@ export const Navbar = () => {
   }, [open, specialtiesOpen]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E2E7E7]/90 bg-white/95 shadow-[0_6px_24px_-18px_rgba(81,61,73,0.28)] backdrop-blur-xl">
+    <header
+      className={`sticky top-0 z-40 border-b backdrop-blur-xl transition-all duration-300 ${
+        scrolled
+          ? 'border-[#E2E7E7] bg-white/92 shadow-[0_14px_34px_-22px_rgba(81,61,73,0.42)]'
+          : 'border-[#E2E7E7]/85 bg-white/96 shadow-[0_6px_24px_-18px_rgba(81,61,73,0.2)]'
+      }`}
+    >
       {/* Barra superior Deep Plum (5% estructura de marca) */}
       <div className="bg-[#513D49] px-4 py-2 text-white sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-1.5 text-[11px] font-medium">
@@ -130,30 +196,51 @@ export const Navbar = () => {
           />
         </Link>
 
-        <nav aria-label="Navegación principal" className="hidden items-center gap-0.5 text-xs font-medium text-[#513D49] lg:flex xl:gap-1">
+        <nav
+          ref={navRef}
+          aria-label="Navegación principal"
+          onMouseLeave={syncActiveNavLens}
+          className="cado-liquid-capsule relative hidden items-center gap-0.5 rounded-full p-1 text-xs font-medium text-[#513D49] lg:flex xl:gap-1"
+        >
+          <span
+            aria-hidden="true"
+            className="cado-liquid-lens inset-y-1 left-0 z-0"
+            style={{
+              transform: `translate3d(${navLens.left}px, 0, 0)`,
+              width: `${navLens.width}px`,
+              opacity: navLens.ready ? 1 : 0,
+            }}
+          />
+
           <Link
             href="/"
             aria-current={pathname === '/' ? 'page' : undefined}
-            className={`whitespace-nowrap rounded-full px-2.5 py-2 transition-colors xl:px-3 ${
+            data-nav-active={pathname === '/' ? 'true' : undefined}
+            onMouseEnter={(e) => moveNavLensTo(e.currentTarget)}
+            onFocus={(e) => moveNavLensTo(e.currentTarget)}
+            className={`relative z-10 whitespace-nowrap rounded-full px-2.5 py-2 transition-colors xl:px-3 ${
               pathname === '/'
-                ? 'bg-[#F8EFF6] font-bold text-[#8A3D7D]'
-                : 'hover:bg-[#F6F8F8] hover:text-[#8A3D7D]'
+                ? `${navLens.ready ? '' : 'bg-[#F8EFF6]'} font-bold text-[#8A3D7D]`
+                : 'hover:text-[#8A3D7D]'
             }`}
           >
             Inicio
           </Link>
 
           {/* Dropdown accesible de Especialidades */}
-          <div ref={dropdownRef} className="relative">
+          <div ref={dropdownRef} className="relative z-20">
             <button
               type="button"
               onClick={() => setSpecialtiesOpen((prev) => !prev)}
               aria-expanded={specialtiesOpen}
               aria-controls="desktop-specialties-menu"
+              data-nav-active={isSpecialtyActive || specialtiesOpen ? 'true' : undefined}
+              onMouseEnter={(e) => moveNavLensTo(e.currentTarget)}
+              onFocus={(e) => moveNavLensTo(e.currentTarget)}
               className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-2 transition-colors xl:px-3 ${
                 isSpecialtyActive || specialtiesOpen
-                  ? 'bg-[#F8EFF6] font-bold text-[#8A3D7D]'
-                  : 'hover:bg-[#F6F8F8] hover:text-[#8A3D7D]'
+                  ? `${navLens.ready ? '' : 'bg-[#F8EFF6]'} font-bold text-[#8A3D7D]`
+                  : 'hover:text-[#8A3D7D]'
               }`}
             >
               <span>Especialidades</span>
@@ -166,7 +253,7 @@ export const Navbar = () => {
             {specialtiesOpen && (
               <div
                 id="desktop-specialties-menu"
-                className="cado-flow-enter absolute left-0 top-full mt-2 w-80 rounded-3xl border border-[#E2E7E7] bg-white p-2.5 shadow-[0_20px_50px_-20px_rgba(81,61,73,0.3)]"
+                className="cado-flow-enter cado-liquid-glass absolute left-0 top-full mt-3 w-80 rounded-3xl p-2.5"
               >
                 <p className="px-3.5 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#8A3D7D]">
                   Áreas clínicas CADO
@@ -182,8 +269,8 @@ export const Navbar = () => {
                         aria-current={active ? 'page' : undefined}
                         className={`block rounded-2xl px-3.5 py-2.5 transition-colors ${
                           active
-                            ? 'bg-[#F8EFF6] text-[#8A3D7D]'
-                            : 'hover:bg-[#F6F8F8] text-[#513D49]'
+                            ? 'bg-[#F8EFF6]/95 text-[#8A3D7D]'
+                            : 'hover:bg-white/80 text-[#513D49]'
                         }`}
                       >
                         <span className="block text-xs font-bold">{item.label}</span>
@@ -203,10 +290,13 @@ export const Navbar = () => {
                 key={item.path}
                 href={item.path}
                 aria-current={pathname === item.path ? 'page' : undefined}
-                className={`whitespace-nowrap rounded-full px-2.5 py-2 transition-colors xl:px-3 ${
+                data-nav-active={active ? 'true' : undefined}
+                onMouseEnter={(e) => moveNavLensTo(e.currentTarget)}
+                onFocus={(e) => moveNavLensTo(e.currentTarget)}
+                className={`relative z-10 whitespace-nowrap rounded-full px-2.5 py-2 transition-colors xl:px-3 ${
                   active
-                    ? 'bg-[#F8EFF6] font-bold text-[#8A3D7D]'
-                    : 'hover:bg-[#F6F8F8] hover:text-[#8A3D7D]'
+                    ? `${navLens.ready ? '' : 'bg-[#F8EFF6]'} font-bold text-[#8A3D7D]`
+                    : 'hover:text-[#8A3D7D]'
                 }`}
               >
                 {item.label}

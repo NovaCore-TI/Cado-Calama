@@ -581,6 +581,35 @@ footer .font-script { content-visibility: auto; contain-intrinsic-size: auto 28p
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+@keyframes cado-breathe-ring {
+  0%, 100% { transform: scale(0.92); opacity: 0.55; }
+  50% { transform: scale(1.16); opacity: 0.14; }
+}
+@keyframes cado-hero-rise {
+  from { opacity: 0; transform: translate3d(0, 26px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes cado-draw-stroke {
+  from { stroke-dashoffset: 320; opacity: 0.2; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes cado-sonar {
+  0% { transform: scale(0.85); opacity: 0.55; }
+  100% { transform: scale(2.25); opacity: 0; }
+}
+@keyframes cado-reveal-clip {
+  from { opacity: 0.35; clip-path: inset(8% 0 0 0 round 1.8rem); transform: scale(1.03); }
+  to { opacity: 1; clip-path: inset(0 0 0 0 round 1.8rem); transform: scale(1); }
+}
+@keyframes cado-ken-settle {
+  from { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
+@keyframes cado-calm-orb {
+  0%, 100% { transform: scale(0.82); opacity: 0.55; }
+  45% { transform: scale(1.22); opacity: 0.92; }
+  62% { transform: scale(1.22); opacity: 0.88; }
+}
 
 .cado-marquee-track {
   display: flex;
@@ -592,6 +621,69 @@ footer .font-script { content-visibility: auto; contain-intrinsic-size: auto 28p
 }
 .cado-orbit-slow {
   animation: cado-orbit-slow 28s linear infinite;
+}
+.cado-breathe-ring {
+  animation: cado-breathe-ring 4.2s ease-in-out infinite;
+}
+.cado-calm-orb {
+  animation: cado-calm-orb 7.5s ease-in-out infinite;
+}
+.cado-draw-path {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 0;
+  animation: cado-draw-stroke 0.85s var(--ease-out-expo) both;
+}
+.cado-sonar-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cado-sonar 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Cursor-reactive editorial mist spotlight (desktop pointer devices only, zero reflow) */
+.cado-spotlight-card {
+  position: relative;
+}
+.cado-spotlight-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(
+    380px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(161, 75, 146, 0.115),
+    transparent 65%
+  );
+  z-index: 0;
+}
+.cado-spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cado-spotlight-card:hover::after {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cado-hero-stagger-1 { animation: cado-hero-rise 0.72s var(--ease-out-expo) 0.04s backwards; }
+  .cado-hero-stagger-2 { animation: cado-hero-rise 0.78s var(--ease-out-expo) 0.12s backwards; }
+  .cado-hero-stagger-3 { animation: cado-hero-rise 0.82s var(--ease-out-expo) 0.2s backwards; }
+  .cado-hero-stagger-4 { animation: cado-hero-rise 0.85s var(--ease-out-expo) 0.28s backwards; }
+  .cado-hero-photo { animation: cado-ken-settle 1.35s var(--ease-out-expo) both; }
+  .cado-brush-draw {
+    stroke-dasharray: 320;
+    stroke-dashoffset: 0;
+    animation: cado-draw-stroke 1.1s var(--ease-out-expo) 0.35s backwards;
+  }
+  [data-reveal="clip"][data-reveal-state="pending"] { opacity: 0.35; clip-path: inset(8% 0 0 0 round 1.8rem); }
+  [data-reveal="clip"][data-reveal-state="visible"] {
+    animation: cado-reveal-clip 0.9s var(--ease-out-expo) backwards;
+    animation-delay: var(--cado-stagger, 0ms);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -649,7 +741,265 @@ footer .font-script { content-visibility: auto; contain-intrinsic-size: auto 28p
   :is(.btn-cado-primary, .btn-cado-secondary, .cado-calendar-choice):not(:disabled):active { transform: scale(.98); }
 }
 
+/* ============================================================================
+   CADO NATIVE LIQUID GLASS SYSTEM (60fps GPU, Tailwind v3, Zero WebGL Bloat)
+   Inspired by Liquid Glass UI verbs: Hold (Glass), Travel (Lens), Press, Drag
+   ============================================================================ */
+
+/* Light refractive crystal surface (floating cards & badges over photos/hero) */
+.cado-liquid-glass {
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(248, 239, 246, 0.64) 52%,
+    rgba(255, 255, 255, 0.80) 100%
+  );
+  backdrop-filter: blur(22px) saturate(195%);
+  -webkit-backdrop-filter: blur(22px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1.5px 3px rgba(161, 75, 146, 0.14),
+    inset 1px 0 0 rgba(255, 255, 255, 0.6),
+    0 22px 48px -20px rgba(81, 61, 73, 0.32),
+    0 4px 16px -6px rgba(161, 75, 146, 0.16);
+}
+
+/* Dark / Purple-band refractive crystal surface (over #A14B92 & #513D49 bands) */
+.cado-liquid-glass-dark {
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.08) 58%,
+    rgba(248, 239, 246, 0.15) 100%
+  );
+  backdrop-filter: blur(24px) saturate(210%);
+  -webkit-backdrop-filter: blur(24px) saturate(210%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.56),
+    inset 0 -1px 2px rgba(65, 46, 59, 0.22),
+    0 18px 42px -20px rgba(45, 24, 38, 0.48);
+}
+
+/* Deep Plum frosted glass for high-contrast text overlays over photos */
+.cado-liquid-glass-plum {
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    rgba(81, 61, 73, 0.80) 0%,
+    rgba(65, 46, 59, 0.72) 60%,
+    rgba(161, 75, 146, 0.32) 100%
+  );
+  backdrop-filter: blur(22px) saturate(195%);
+  -webkit-backdrop-filter: blur(22px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 2px rgba(30, 18, 26, 0.35),
+    0 20px 44px -18px rgba(30, 18, 26, 0.62);
+}
+
+/* Liquid Glass capsule track (Navbar links & Segmented switchers) */
+.cado-liquid-capsule {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    rgba(246, 248, 248, 0.84) 0%,
+    rgba(255, 255, 255, 0.76) 100%
+  );
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  border: 1px solid rgba(226, 231, 231, 0.92);
+  box-shadow:
+    inset 0 1px 2px rgba(81, 61, 73, 0.06),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.92),
+    0 8px 24px -18px rgba(81, 61, 73, 0.22);
+}
+
+/* Sliding optical lens ("Travel" verb — spring physics across tabs & nav) */
+.cado-liquid-lens {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(248, 239, 246, 0.90) 100%
+  );
+  border: 1px solid rgba(161, 75, 146, 0.26);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1.5px 3px rgba(161, 75, 146, 0.14),
+    0 8px 20px -10px rgba(161, 75, 146, 0.38);
+  transition:
+    transform 440ms cubic-bezier(0.32, 1.32, 0.44, 1),
+    width 440ms cubic-bezier(0.32, 1.32, 0.44, 1),
+    opacity 200ms ease;
+  will-change: transform, width;
+}
+
+.cado-liquid-lens-purple {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: linear-gradient(
+    145deg,
+    rgba(176, 86, 160, 0.96) 0%,
+    rgba(161, 75, 146, 0.96) 55%,
+    rgba(138, 61, 125, 0.98) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -2px 4px rgba(81, 61, 73, 0.28),
+    0 10px 24px -10px rgba(161, 75, 146, 0.65);
+  transition:
+    transform 440ms cubic-bezier(0.32, 1.32, 0.44, 1),
+    width 440ms cubic-bezier(0.32, 1.32, 0.44, 1),
+    opacity 200ms ease;
+  will-change: transform, width;
+}
+
+.cado-liquid-lens-plum {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 1.5rem;
+  background: linear-gradient(
+    145deg,
+    rgba(96, 72, 87, 0.97) 0%,
+    rgba(81, 61, 73, 0.98) 60%,
+    rgba(64, 46, 58, 0.99) 100%
+  );
+  border: 1px solid rgba(161, 75, 146, 0.65);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -2px 5px rgba(25, 14, 22, 0.35),
+    0 20px 44px -20px rgba(81, 61, 73, 0.62);
+  transition:
+    transform 460ms cubic-bezier(0.32, 1.28, 0.44, 1),
+    width 460ms cubic-bezier(0.32, 1.28, 0.44, 1),
+    height 460ms cubic-bezier(0.32, 1.28, 0.44, 1),
+    opacity 200ms ease;
+  will-change: transform, width;
+}
+
+/* Tactile glass button ("Press" verb — elastic swell + specular highlight) */
+.cado-liquid-btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 300ms cubic-bezier(0.32, 1.45, 0.44, 1),
+    box-shadow 260ms ease,
+    background-color 220ms ease,
+    border-color 220ms ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 6px 16px -10px rgba(81, 61, 73, 0.25);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cado-liquid-btn:not(:disabled):hover {
+    transform: translateY(-1.5px) scale(1.02);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+      0 12px 24px -12px rgba(161, 75, 146, 0.38);
+  }
+}
+
+.cado-liquid-btn:not(:disabled):active {
+  transform: scale(0.965);
+}
+
+/* Liquid Glass Droplet Slider ("Drag" verb — refractive crystal lens thumb) */
+.cado-liquid-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    #A14B92 0%,
+    #A14B92 var(--slider-pct, 50%),
+    rgba(226, 231, 231, 0.92) var(--slider-pct, 50%),
+    rgba(226, 231, 231, 0.92) 100%
+  );
+  box-shadow:
+    inset 0 1px 2px rgba(81, 61, 73, 0.14),
+    0 1px 0 rgba(255, 255, 255, 0.9);
+  outline: none;
+}
+
+.cado-liquid-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  cursor: grab;
+  background: radial-gradient(
+    circle at 34% 26%,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(248, 239, 246, 0.80) 48%,
+    rgba(161, 75, 146, 0.26) 100%
+  );
+  border: 1.5px solid rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px) saturate(210%);
+  -webkit-backdrop-filter: blur(8px) saturate(210%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 5px rgba(161, 75, 146, 0.34),
+    0 8px 18px -6px rgba(161, 75, 146, 0.56),
+    0 0 0 2px rgba(161, 75, 146, 0.16);
+  transition: transform 280ms cubic-bezier(0.32, 1.48, 0.44, 1), box-shadow 220ms ease;
+}
+
+.cado-liquid-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 1),
+    inset 0 -2px 6px rgba(161, 75, 146, 0.42),
+    0 10px 24px -6px rgba(161, 75, 146, 0.68),
+    0 0 0 4px rgba(161, 75, 146, 0.18);
+}
+
+.cado-liquid-slider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.24);
+}
+
+.cado-liquid-slider::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  cursor: grab;
+  background: radial-gradient(
+    circle at 34% 26%,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(248, 239, 246, 0.80) 48%,
+    rgba(161, 75, 146, 0.26) 100%
+  );
+  border: 1.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 5px rgba(161, 75, 146, 0.34),
+    0 8px 18px -6px rgba(161, 75, 146, 0.56),
+    0 0 0 2px rgba(161, 75, 146, 0.16);
+  transition: transform 280ms cubic-bezier(0.32, 1.48, 0.44, 1), box-shadow 220ms ease;
+}
+
+.cado-liquid-slider::-moz-range-thumb:hover {
+  transform: scale(1.16);
+}
+
+.cado-liquid-slider::-moz-range-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.24);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .material-option, .cado-calendar-choice, .cado-hover-card, .cado-card-accent::before, .btn-cado-primary::after { transition: none; }
-  .cado-aura, .cado-float-slow, .cado-marquee-track, .cado-orbit-slow { animation: none; }
+  .material-option, .cado-calendar-choice, .cado-hover-card, .cado-card-accent::before, .btn-cado-primary::after, .cado-spotlight-card::after, .cado-liquid-lens, .cado-liquid-lens-purple, .cado-liquid-lens-plum, .cado-liquid-btn, .cado-liquid-slider::-webkit-slider-thumb, .cado-liquid-slider::-moz-range-thumb { transition: none; }
+  .cado-aura, .cado-float-slow, .cado-marquee-track, .cado-orbit-slow, .cado-breathe-ring, .cado-calm-orb, .cado-draw-path, .cado-sonar-ring, .cado-brush-draw, .cado-hero-photo { animation: none; }
 }
