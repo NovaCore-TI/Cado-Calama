@@ -26,15 +26,31 @@ export default function Page() {
         />
         <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-8">
           <div className="max-w-3xl space-y-5">
-            <p className="section-eyebrow">CADO · Calama</p>
-            <h1 className="font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] sm:text-5xl lg:text-6xl">
+            <p className="cado-hero-stagger-1 section-eyebrow">CADO · Calama</p>
+            <h1 className="cado-hero-stagger-2 font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] sm:text-5xl lg:text-6xl">
               Estamos aquí para{' '}
-              <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#A14B92]">
-                ayudarte
-              </em>
+              <span className="relative inline-block">
+                <em className="font-[family-name:var(--font-cormorant)] italic font-semibold text-[#A14B92]">
+                  ayudarte
+                </em>
+                <svg
+                  viewBox="0 0 210 14"
+                  fill="none"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-1.5 left-0 h-3 w-full text-[#A14B92]/60"
+                >
+                  <path
+                    d="M3 10.5C56 3.5 142 2.5 207 9.5"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    className="cado-brush-draw"
+                  />
+                </svg>
+              </span>
             </h1>
-            <p className="max-w-2xl text-sm leading-8 text-[#5C4E57] sm:text-base">
-              Coordina tu evaluación presencial, consulta por una urgencia o da el primer paso con una videollamada desde casa.
+            <p className="cado-hero-stagger-3 max-w-2xl text-sm leading-8 text-[#5C4E57] sm:text-base">
+              Coordina tu evaluación presencial, consulta por una urgencia o da el primer paso con una videollamada desde casa con el Dr. Javier Beiza.
             </p>
           </div>
           <BrandRhythmPills className="hidden shrink-0 md:flex" />
@@ -43,7 +59,7 @@ export default function Page() {
 
       <div className="mx-auto max-w-6xl space-y-14 px-6 py-14 sm:px-8 sm:py-20">
         <div className="grid gap-8 lg:grid-cols-2">
-          <section data-reveal="scale" className="material-card flex flex-col justify-between rounded-[2rem] p-7 sm:p-9">
+          <section data-reveal="scale" data-spotlight className="cado-spotlight-card cado-card-accent material-card flex flex-col justify-between overflow-hidden rounded-[2rem] p-7 sm:p-9">
             <div>
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8EFF6] text-[#A14B92]">
                 <MapPin className="h-6 w-6" aria-hidden="true" />
@@ -71,7 +87,7 @@ export default function Page() {
             </div>
           </section>
 
-          <section data-reveal="scale" className="material-card flex flex-col justify-between rounded-[2rem] p-7 sm:p-9">
+          <section data-reveal="scale" data-spotlight className="cado-spotlight-card cado-card-accent material-card flex flex-col justify-between overflow-hidden rounded-[2rem] p-7 sm:p-9">
             <div>
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8EFF6] text-[#A14B92]">
                 <MessageCircle className="h-6 w-6" aria-hidden="true" />

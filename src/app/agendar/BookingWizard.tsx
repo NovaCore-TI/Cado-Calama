@@ -429,19 +429,19 @@ export default function BookingWizard({ initialStep, today }: { initialStep: 2 |
           aria-hidden="true"
         />
         <div className="relative mx-auto max-w-5xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
+          <div className="cado-hero-stagger-1 inline-flex items-center gap-2 rounded-full border border-[#E2E7E7] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#513D49] shadow-sm">
             <Clock3 className="h-3.5 w-3.5 text-[#A14B92]" aria-hidden="true" />
-            <span>Encuesta TES + SAV de 15 minutos · Calama</span>
+            <span>Encuesta TES + SAV de 15 minutos · Dr. Javier Beiza · Calama</span>
           </div>
 
-          <h1 className="mt-4 font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] sm:text-5xl">
+          <h1 className="cado-hero-stagger-2 mt-4 font-title text-4xl font-semibold leading-[1.08] tracking-[-0.015em] text-[#513D49] sm:text-5xl">
             {currentStep === 1 && 'Tu historia (opcional)'}
             {currentStep === 2 && '1. Encuesta TES · Tu Espacio Seguro'}
             {currentStep === 3 && '2. Reserva tu SAV de 15 minutos'}
             {currentStep === 4 && 'Confirmación de tu SAV'}
           </h1>
 
-          <p className="mt-3 max-w-2xl text-sm leading-7 text-[#5C4E57] sm:text-base">
+          <p className="cado-hero-stagger-3 mt-3 max-w-2xl text-sm leading-7 text-[#5C4E57] sm:text-base">
             {currentStep === 1 &&
               'Para que el Dr. Javier Beiza pueda ofrecerte una atención humana y respetuosa, personalizamos cada detalle antes de la videollamada.'}
             {currentStep === 2 &&

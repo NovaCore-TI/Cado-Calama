@@ -207,9 +207,9 @@ export default function ManageAppointment() {
           aria-hidden="true"
         />
         <div className="relative mx-auto max-w-4xl space-y-3">
-          <p className="section-eyebrow">Autogestión de tu SAV</p>
-          <h1 className="font-title text-4xl font-semibold sm:text-5xl">Gestionar mi orientación</h1>
-          <p className="max-w-2xl text-sm leading-7 text-[#5C4E57] sm:text-base">
+          <p className="cado-hero-stagger-1 section-eyebrow">Autogestión de tu SAV</p>
+          <h1 className="cado-hero-stagger-2 font-title text-4xl font-semibold sm:text-5xl">Gestionar mi orientación</h1>
+          <p className="cado-hero-stagger-3 max-w-2xl text-sm leading-7 text-[#5C4E57] sm:text-base">
             Usa el enlace privado que recibiste al confirmar tu reserva. El código
             de cita por sí solo no permite consultar ni modificar tus datos.
           </p>
