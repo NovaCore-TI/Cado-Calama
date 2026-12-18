@@ -1026,16 +1026,30 @@ function DoctorDashboard() {
   const agendaRunning = useRef(false);
   const [agendaBusy, setAgendaBusy] = useState(false);
   const [agendaMessage, setAgendaMessage] = useState('');
-  // Bloques (fecha|hora) que se están guardando ahora: el tablero los muestra difuminados
-  // y con "Quitando…" hasta que el servidor confirma y la agenda se recarga.
+  // Bloques (fecha|hora) que se están guardando ahora y la dirección de la operación ('add' o 'remove'),
+  // para que crear/generar bloques jamás muestre "Quitando bloque…" mientras se sincroniza el lote.
   const [pendingAgendaSlots, setPendingAgendaSlots] = useState<string[]>([]);
-  async function saveAgenda(slots: string[], save?: (slot: string) => Promise<boolean>) {
+  const [pendingAgendaAction, setPendingAgendaAction] = useState<'add' | 'remove' | null>(null);
+  async function saveAgenda(
+    slots: string[],
+    save?: (slot: string) => Promise<boolean>,
+    action: 'add' | 'remove' = 'add',
+  ) {
     if (agendaRunning.current) return false;
+    const uniqueSlots = [...new Set(slots)];
+    if (uniqueSlots.length === 0) {
+      setAgendaMessage(
+        action === 'add'
+          ? 'Todos los bloques estándar para ese período ya están habilitados.'
+          : 'No había bloques disponibles para quitar.',
+      );
+      return false;
+    }
     agendaRunning.current = true;
     const owner = currentDoctorId.current;
-    const uniqueSlots = [...new Set(slots)];
     const deferRefresh = !save && uniqueSlots.length > 1;
     setAgendaBusy(true);
+    setPendingAgendaAction(action);
     setPendingAgendaSlots(uniqueSlots);
     setAgendaMessage('Guardando cambios de agenda…');
     try {
@@ -1054,6 +1068,7 @@ function DoctorDashboard() {
     } finally {
       agendaRunning.current = false;
       setAgendaBusy(false);
+      setPendingAgendaAction(null);
       setPendingAgendaSlots([]);
     }
   }
@@ -1061,7 +1076,7 @@ function DoctorDashboard() {
     if (!newSlotDate) return;
     if (blockedDates.includes(newSlotDate)) return;
     const occupied = appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`);
-    await saveAgenda(standardSlotsForDate(newSlotDate, availableSlots, occupied));
+    await saveAgenda(standardSlotsForDate(newSlotDate, availableSlots, occupied), undefined, 'add');
   }
   // Bloques manuales: a diferencia de la semana estándar (19:00–19:45), aceptan cualquier
   // hora en pasos de 5 minutos hasta las 23:45, siempre que no se crucen con otro bloque o
@@ -1096,7 +1111,7 @@ function DoctorDashboard() {
       setAgendaMessage(problem);
       return;
     }
-    await saveAgenda([`${newSlotDate}|${newSlot}`]);
+    await saveAgenda([`${newSlotDate}|${newSlot}`], undefined, 'add');
   }
 
   // Agrupación y gestión avanzada de agenda por fecha
@@ -1189,7 +1204,7 @@ function DoctorDashboard() {
 
   async function handleGenerateWeek() {
     const occupied = appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`);
-    await saveAgenda(standardWeekSlots(availableSlots, blockedDates, occupied));
+    await saveAgenda(standardWeekSlots(availableSlots, blockedDates, occupied), undefined, 'add');
   }
 
   const maxSlotDate = useMemo(() => {
@@ -1208,7 +1223,7 @@ function DoctorDashboard() {
       confirmLabel: 'Quitar bloques',
       tone: 'danger',
       onConfirm: async () => {
-        await saveAgenda(dateSlots);
+        await saveAgenda(dateSlots, undefined, 'remove');
       },
     });
   }
@@ -1216,7 +1231,7 @@ function DoctorDashboard() {
   async function handleAddStandardSlotsForDate(dateStr: string) {
     if (blockedDates.includes(dateStr)) return;
     const occupied = appointments.filter(a => a.status === 'Programada').map(a => `${a.date}|${a.time}`);
-    await saveAgenda(standardSlotsForDate(dateStr, availableSlots, occupied));
+    await saveAgenda(standardSlotsForDate(dateStr, availableSlots, occupied), undefined, 'add');
   }
 
   async function handleAddCustomSlotToDate(dateStr: string) {
@@ -1224,7 +1239,7 @@ function DoctorDashboard() {
     const problem = manualSlotProblem(dateStr, time);
     setSlotErrorByDate((prev) => ({ ...prev, [dateStr]: problem || '' }));
     if (problem) return;
-    if (!await saveAgenda([`${dateStr}|${time}`])) {
+    if (!await saveAgenda([`${dateStr}|${time}`], undefined, 'add')) {
       setSlotErrorByDate((prev) => ({
         ...prev,
         [dateStr]: 'No se pudo guardar el bloque. Revisa la conexión o que no se cruce con otro bloque.',
@@ -2125,8 +2140,14 @@ function DoctorDashboard() {
                     onClick={handleGenerateWeek}
                     className="btn-cado-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-sm active:scale-[0.98]"
                   >
-                    <Zap className="h-3.5 w-3.5" />
-                    <span>Generar semana estándar (L–S 19:00–19:45)</span>
+                    {agendaBusy && pendingAgendaAction === 'add'
+                      ? <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" />
+                      : <Zap className="h-3.5 w-3.5" aria-hidden="true" />}
+                    <span>
+                      {agendaBusy && pendingAgendaAction === 'add'
+                        ? 'Creando bloques…'
+                        : 'Generar semana estándar (L–S 19:00–19:45)'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -2352,8 +2373,14 @@ function DoctorDashboard() {
                       onClick={handleGenerateWeek}
                       className="btn-cado-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
                     >
-                      <Zap className="h-3.5 w-3.5" />
-                      <span>Generar semana vespertina estándar</span>
+                      {agendaBusy && pendingAgendaAction === 'add'
+                        ? <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" />
+                        : <Zap className="h-3.5 w-3.5" aria-hidden="true" />}
+                      <span>
+                        {agendaBusy && pendingAgendaAction === 'add'
+                          ? 'Creando bloques…'
+                          : 'Generar semana vespertina estándar'}
+                      </span>
                     </button>
                   </div>
                 ) : (
@@ -2433,9 +2460,11 @@ function DoctorDashboard() {
 
                               {/* BOTÓN QUITAR TODOS LOS LIBRES DE ESTE DÍA */}
                               {dayItem.freeTimes.length > 0 && (() => {
-                                const clearingDay = dayItem.freeTimes.some((t) =>
-                                  pendingAgendaSlots.includes(`${dayItem.date}|${t}`),
-                                );
+                                const clearingDay =
+                                  pendingAgendaAction === 'remove' &&
+                                  dayItem.freeTimes.some((t) =>
+                                    pendingAgendaSlots.includes(`${dayItem.date}|${t}`),
+                                  );
                                 return (
                                   <button
                                     type="button"
@@ -2511,7 +2540,9 @@ function DoctorDashboard() {
                                       );
                                     }
                                     const { timeStr } = item;
-                                    const removing = pendingAgendaSlots.includes(`${dayItem.date}|${timeStr}`);
+                                    const removing =
+                                      pendingAgendaAction === 'remove' &&
+                                      pendingAgendaSlots.includes(`${dayItem.date}|${timeStr}`);
                                     return (
                                       <div
                                         key={`libre-${timeStr}`}
@@ -2542,7 +2573,7 @@ function DoctorDashboard() {
                                         <button
                                           type="button"
                                           onClick={() =>
-                                            saveAgenda([`${dayItem.date}|${timeStr}`])
+                                            saveAgenda([`${dayItem.date}|${timeStr}`], undefined, 'remove')
                                           }
                                           className={`inline-flex items-center gap-1 text-[11px] font-semibold pt-1 border-t border-gray-100 ${
                                             removing
@@ -2571,7 +2602,9 @@ function DoctorDashboard() {
                             {/* AGREGAR UN BLOQUE MANUAL A CUALQUIER HORA DE ESTE DÍA */}
                             {(() => {
                               const typedTime = slotTimeInputByDate[dayItem.date] || '';
-                              const adding = Boolean(typedTime) &&
+                              const adding =
+                                pendingAgendaAction === 'add' &&
+                                Boolean(typedTime) &&
                                 pendingAgendaSlots.includes(`${dayItem.date}|${typedTime}`);
                               const inputId = `hora-manual-${dayItem.date}`;
                               const errorId = `error-hora-${dayItem.date}`;

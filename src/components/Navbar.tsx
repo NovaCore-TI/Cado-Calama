@@ -75,7 +75,9 @@ export const Navbar = () => {
   const syncActiveNavLens = useCallback(() => {
     const container = navRef.current;
     if (!container) return;
-    const activeEl = container.querySelector<HTMLElement>('[data-nav-active="true"]');
+    const activeEl =
+      container.querySelector<HTMLElement>('[data-nav-open="true"]') ??
+      container.querySelector<HTMLElement>('[data-nav-active="true"]');
     if (activeEl) {
       moveNavLensTo(activeEl);
     } else {
@@ -234,7 +236,8 @@ export const Navbar = () => {
               onClick={() => setSpecialtiesOpen((prev) => !prev)}
               aria-expanded={specialtiesOpen}
               aria-controls="desktop-specialties-menu"
-              data-nav-active={isSpecialtyActive || specialtiesOpen ? 'true' : undefined}
+              data-nav-open={specialtiesOpen ? 'true' : undefined}
+              data-nav-active={isSpecialtyActive ? 'true' : undefined}
               onMouseEnter={(e) => moveNavLensTo(e.currentTarget)}
               onFocus={(e) => moveNavLensTo(e.currentTarget)}
               className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-2 transition-colors xl:px-3 ${
@@ -253,7 +256,8 @@ export const Navbar = () => {
             {specialtiesOpen && (
               <div
                 id="desktop-specialties-menu"
-                className="cado-flow-enter cado-liquid-glass absolute left-0 top-full mt-3 w-80 rounded-3xl p-2.5"
+                onMouseEnter={syncActiveNavLens}
+                className="cado-flow-enter cado-liquid-dropdown absolute left-0 top-full z-50 mt-3 w-80 rounded-3xl p-2.5"
               >
                 <p className="px-3.5 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#8A3D7D]">
                   Áreas clínicas CADO
@@ -269,8 +273,8 @@ export const Navbar = () => {
                         aria-current={active ? 'page' : undefined}
                         className={`block rounded-2xl px-3.5 py-2.5 transition-colors ${
                           active
-                            ? 'bg-[#F8EFF6]/95 text-[#8A3D7D]'
-                            : 'hover:bg-white/80 text-[#513D49]'
+                            ? 'bg-[#F8EFF6] text-[#8A3D7D]'
+                            : 'text-[#513D49] hover:bg-[#F6F8F8]'
                         }`}
                       >
                         <span className="block text-xs font-bold">{item.label}</span>
