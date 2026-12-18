@@ -233,7 +233,7 @@ export function SanctuaryJourney() {
               {/* ETAPA 1: Configurador en vivo del Box CADO */}
               {activeIndex === 0 && (
                 <div className="space-y-4">
-                  <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="grid gap-3 xl:grid-cols-3 sm:grid-cols-2">
                     <div className="space-y-1.5 rounded-2xl border border-[#E2E7E7] bg-[#F6F8F8] p-3">
                       <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#8A3D7D]">
                         Ambiente sonoro
@@ -243,26 +243,26 @@ export function SanctuaryJourney() {
                           type="button"
                           aria-pressed={sound === 'musica'}
                           onClick={() => setSound('musica')}
-                          className={`cado-liquid-btn inline-flex items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold ${
+                          className={`cado-liquid-btn inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-semibold ${
                             sound === 'musica'
                               ? 'bg-[#A14B92] text-white'
                               : 'bg-white text-[#513D49] hover:bg-[#F8EFF6]'
                           }`}
                         >
-                          <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <Volume2 className="h-3 w-3 shrink-0" aria-hidden="true" />
                           <span>Música</span>
                         </button>
                         <button
                           type="button"
                           aria-pressed={sound === 'silencio'}
                           onClick={() => setSound('silencio')}
-                          className={`cado-liquid-btn inline-flex items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold ${
+                          className={`cado-liquid-btn inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-semibold ${
                             sound === 'silencio'
                               ? 'bg-[#A14B92] text-white'
                               : 'bg-white text-[#513D49] hover:bg-[#F8EFF6]'
                           }`}
                         >
-                          <VolumeX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <VolumeX className="h-3 w-3 shrink-0" aria-hidden="true" />
                           <span>Silencio</span>
                         </button>
                       </div>
@@ -277,7 +277,7 @@ export function SanctuaryJourney() {
                           type="button"
                           aria-pressed={pace === 'paso_a_paso'}
                           onClick={() => setPace('paso_a_paso')}
-                          className={`cado-liquid-btn rounded-xl px-2 py-2 text-[11px] font-semibold ${
+                          className={`cado-liquid-btn whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-semibold ${
                             pace === 'paso_a_paso'
                               ? 'bg-[#A14B92] text-white'
                               : 'bg-white text-[#513D49] hover:bg-[#F8EFF6]'
@@ -289,7 +289,7 @@ export function SanctuaryJourney() {
                           type="button"
                           aria-pressed={pace === 'esencial'}
                           onClick={() => setPace('esencial')}
-                          className={`cado-liquid-btn rounded-xl px-2 py-2 text-[11px] font-semibold ${
+                          className={`cado-liquid-btn whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-semibold ${
                             pace === 'esencial'
                               ? 'bg-[#A14B92] text-white'
                               : 'bg-white text-[#513D49] hover:bg-[#F8EFF6]'
@@ -300,7 +300,7 @@ export function SanctuaryJourney() {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5 rounded-2xl border border-[#E2E7E7] bg-[#F6F8F8] p-3">
+                    <div className="space-y-1.5 rounded-2xl border border-[#E2E7E7] bg-[#F6F8F8] p-3 sm:col-span-2 xl:col-span-1">
                       <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#8A3D7D]">
                         Pausas
                       </span>
@@ -309,7 +309,7 @@ export function SanctuaryJourney() {
                           type="button"
                           aria-pressed={breaks === 'programadas'}
                           onClick={() => setBreaks('programadas')}
-                          className={`cado-liquid-btn rounded-xl px-2 py-2 text-[11px] font-semibold ${
+                          className={`cado-liquid-btn whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-semibold ${
                             breaks === 'programadas'
                               ? 'bg-[#A14B92] text-white'
                               : 'bg-white text-[#513D49] hover:bg-[#F8EFF6]'
@@ -321,7 +321,7 @@ export function SanctuaryJourney() {
                           type="button"
                           aria-pressed={breaks === 'demanda'}
                           onClick={() => setBreaks('demanda')}
-                          className={`cado-liquid-btn rounded-xl px-2 py-2 text-[11px] font-semibold ${
+                          className={`cado-liquid-btn whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-semibold ${
                             breaks === 'demanda'
                               ? 'bg-[#A14B92] text-white'
                               : 'bg-white text-[#513D49] hover:bg-[#F8EFF6]'

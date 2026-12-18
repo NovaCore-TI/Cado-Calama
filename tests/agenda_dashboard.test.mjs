@@ -184,3 +184,30 @@ test('El tablero ordena los bloques por hora y permite ver las reservadas primer
   button('Por hora').props.onClick();
   assert.deepEqual(order(), ['19:00', '19:15', '19:30', '19:45']);
 });
+
+test('Generar semana estándar muestra "Creando bloques…" y nunca "Quitando bloque…"', async () => {
+  const slots = [];
+  let releaseFirst;
+  let calls = 0;
+  const render = dashboard(async (slot) => {
+    calls++;
+    slots.push(slot);
+    if (calls === 1) return new Promise(resolve => { releaseFirst = resolve; });
+    return true;
+  }, { availableSlots: slots });
+  nodes(render()).find(node => node.type === 'button' && label(node) === 'Disponibilidad').props.onClick();
+  let tree = render();
+  const generate = nodes(tree).find(node => node.type === 'button' && /Generar semana estándar/.test(label(node)));
+  assert.ok(generate);
+  const pending = generate.props.onClick();
+  assert.equal(calls, 1);
+  tree = render();
+  assert.match(label(tree), /Creando bloques…/);
+  assert.doesNotMatch(label(tree), /Quitando bloque/);
+  assert.doesNotMatch(label(tree), /Quitando…/);
+  releaseFirst(true);
+  await pending;
+  tree = render();
+  assert.doesNotMatch(label(tree), /Creando bloques…/);
+  assert.doesNotMatch(label(tree), /Quitando/);
+});
